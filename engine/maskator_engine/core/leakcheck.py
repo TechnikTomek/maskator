@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import io
 import re
 import zipfile
 
@@ -12,16 +13,27 @@ from .textutil import collapse_digit_separators, digits_only
 NUMERIC = {"PESEL", "NIP", "REGON", "IBAN", "KARTA", "TELEFON", "DOWOD", "PASZPORT"}
 
 
+def _zip_texts(src, prefix: str = "") -> list[tuple[str, str]]:
+    out = []
+    with zipfile.ZipFile(src) as z:
+        for name in z.namelist():
+            data = z.read(name)
+            if name.lower().endswith((".xlsx", ".xlsm", ".docx", ".pptx")) and data[:2] == b"PK":
+                out += _zip_texts(io.BytesIO(data), f"{prefix}{name}/")  # osadzony dokument (np. dane wykresu)
+            elif name.endswith((".xml", ".rels", ".vml", ".txt")) or b"<?xml" in data[:100]:
+                raw = data.decode("utf-8", errors="ignore")
+                out.append((prefix + name, html.unescape(raw)))
+                # wersja bez znaczników – łapie tekst rozbity między runy formatowania
+                out.append((prefix + name + "#tekst", html.unescape(re.sub(r"<[^>]+>", "", raw))))
+            elif name.lower().endswith((".jpg", ".jpeg", ".png")):
+                out.append((prefix + name, data.decode("latin-1")))  # EXIF/XMP zapisane jako tekst
+    return out
+
+
 def file_texts(path: str) -> list[tuple[str, str]]:
-    """[(nazwa części, tekst)] – dla ZIP-ów (OOXML) każda część XML osobno."""
+    """[(nazwa części, tekst)] – dla ZIP-ów (OOXML) każda część XML osobno, także w osadzonych plikach."""
     if zipfile.is_zipfile(path):
-        out = []
-        with zipfile.ZipFile(path) as z:
-            for name in z.namelist():
-                data = z.read(name)
-                if name.endswith((".xml", ".rels", ".vml", ".txt")) or b"<?xml" in data[:100]:
-                    out.append((name, html.unescape(data.decode("utf-8", errors="ignore"))))
-        return out
+        return _zip_texts(path)
     with open(path, "rb") as fh:
         return [("", decode_bytes(fh.read())[0])]
 

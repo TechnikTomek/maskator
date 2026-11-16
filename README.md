@@ -8,7 +8,7 @@ Działa w 100% offline – dokumenty nigdy nie opuszczają komputera.
 
 ## Jak to działa
 
-1. Upuszczasz plik (XLSX, CSV, TXT, MD – DOCX, PPTX i PDF w kolejnych etapach).
+1. Upuszczasz plik: DOCX, PPTX, XLSX, CSV, TXT lub MD (PDF w etapie 3).
 2. Maskator podświetla dane wrażliwe (PESEL, NIP, REGON, IBAN, dowód, paszport, telefon, e-mail, adresy,
    karty, IP, URL, daty urodzenia, osoby, firmy). Możesz zaznaczać tekst ręcznie i odznaczać fałszywe trafienia.
 3. Dla każdej encji lub całej kategorii wybierasz tryb:
@@ -45,7 +45,11 @@ Działa w 100% offline – dokumenty nigdy nie opuszczają komputera.
 - **Kontrola wycieków przy każdym eksporcie** przeszukuje wszystkie części pliku (XML, metadane, komentarze,
   wykresy, tabele przestawne) pod kątem oryginałów.
 - Czyszczone są: autor, „ostatnio modyfikował”, firma, menedżer, ścieżka pliku na dysku autora,
-  autorzy komentarzy oraz **miniatura dokumentu** (pokazuje oryginalną treść).
+  autorzy komentarzy i poprawek, szablon, **EXIF/XMP w obrazach** oraz **miniatura dokumentu**
+  (pokazuje oryginalną treść).
+- Anonimizowane są także miejsca, o których łatwo zapomnieć: **usunięty tekst w śledzonych zmianach**,
+  kody pól i hiperłącza (`mailto:`), dane powiązanych kontrolek, **arkusz z danymi wykresu osadzony
+  w DOCX/PPTX**, tekst alternatywny obrazów, układy i wzorce slajdów.
 - Pliki **`.anonkey`** to zaszyfrowane hasłem kopie map, które pozwalają przywrócić dane na innym komputerze.
 
 ## Instalacja (Windows 10/11 x64)
@@ -75,7 +79,7 @@ apps/desktop/          Tauri 2 + React + TypeScript (UI, i18n PL/EN, tryb jasny/
 engine/maskator_engine Python: cała logika (testowalna bez UI)
   core/                mapa sesji, tokeny, fałszywki, odmiana imion i nazwisk, kontrola wycieków
   detect/              walidatory z sumami kontrolnymi + wykrywanie
-  formats/             TextUnit + adaptery: TXT/MD, CSV, XLSX (bezpośrednio XML w ZIP)
+  formats/             TextUnit + adaptery: TXT/MD, CSV, XLSX, DOCX, PPTX (bezpośrednio XML w ZIP)
   restore/             rozpoznawanie sesji, dopasowanie odporne na AI, raport
   vault/               SQLite + AES-256-GCM + Argon2id, pliki .anonkey
 samples/               fikcyjne pliki testowe (generuje scripts/make_samples.py)
@@ -123,7 +127,8 @@ korzysta, jest usuwany z buildu.
 ## Plan
 
 1. ✅ Szkielet aplikacji, XLSX/CSV/TXT, 3 tryby, sejf, przywracanie, CI z instalatorem Windows
-2. DOCX i PPTX
+2. ✅ DOCX i PPTX: akapity i tabele, nagłówki/stopki, przypisy, komentarze, śledzone zmiany, kody pól,
+   hiperłącza, notatki prelegenta, SmartArt, wykresy z osadzonym arkuszem danych, tekst alternatywny, EXIF w obrazach
 3. PDF (prawdziwa redakcja PyMuPDF + nakładanie tekstu) i OCR (Tesseract dołączony do instalatora)
 4. NER (spaCy/ONNX), profile reguł, ulepszony batch
 5. Podpis instalatora, MSI per-machine dla firm, ARM64

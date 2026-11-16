@@ -53,6 +53,7 @@ class Matcher:
     def _build_fake_index(self) -> None:
         self.text_pairs: dict[str, list[tuple[str, int, bool, str]]] = {}
         self.digit_pairs: dict[str, list[tuple[str, int, bool, str]]] = {}
+        self.digit_variants: dict[str, list[tuple[str, int, bool, str]]] = {}
         text_patterns, digit_patterns = [], []
         self.fuzzy: list[tuple[re.Pattern, str, int]] = []
         for idx, ent in enumerate(self.entries):
@@ -63,12 +64,18 @@ class Matcher:
                 if not fake:
                     continue
                 if numeric and len(digits_only(fake)) >= 6:
-                    variants = [digits_only(fake)]
-                    if ent["cat"] == "TELEFON" and len(variants[0]) > 9:
-                        variants.append(variants[0][-9:])  # AI często pomija +48
-                    for k in variants:
-                        self.digit_pairs.setdefault(k, []).append((orig, idx, certain, part))
-                        digit_patterns.append(r"(?:\+|[A-Za-z]{2}[ \u00a0]?)?" + digit_pattern(k))
+                    variants = [(digits_only(fake), self.digit_pairs)]
+                    if ent["cat"] == "TELEFON" and len(variants[0][0]) > 9:
+                        variants.append((variants[0][0][-9:], self.digit_variants))  # AI często pomija +48
+                    for k, table in variants:
+                        table.setdefault(k, []).append((orig, idx, certain, part))
+                        if ent["cat"] == "IBAN":
+                            prefix = r"(?:[A-Za-z]{2}[ \u00a0]?)?"  # PL… – AI może dopisać lub pominąć kod kraju
+                        elif ent["cat"] == "TELEFON":
+                            prefix = r"\+?"
+                        else:
+                            prefix = ""
+                        digit_patterns.append(prefix + digit_pattern(k))
                 else:
                     k = norm_key(fake)
                     self.text_pairs.setdefault(k, []).append((orig, idx, certain, part))
@@ -140,6 +147,8 @@ class Matcher:
                 for m in rx.finditer(text):
                     found = m.group()
                     opts = table.get(key_fn(found))
+                    if not opts and table is self.digit_pairs:
+                        opts = self.digit_variants.get(key_fn(found))
                     if not opts:
                         continue
                     origs = {o[0] for o in opts}

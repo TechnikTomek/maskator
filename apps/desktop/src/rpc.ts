@@ -64,7 +64,10 @@ export interface DocView {
   path: string;
   format: string;
   units: Unit[];
-  layout: { type: "sheets"; sheets: { name: string; rows: SheetCell[][] }[] } | null;
+  layout:
+    | { type: "sheets"; sheets: { name: string; rows: SheetCell[][] }[] }
+    | { type: "sections"; sections: { title: string; units: string[] }[] }
+    | null;
 }
 
 export interface EntityView {

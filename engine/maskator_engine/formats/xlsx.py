@@ -49,8 +49,8 @@ class XlsxDocument(OoxmlDocument):
     PREVIEW_ROWS = 400
     PREVIEW_COLS = 40
 
-    def __init__(self, path: str):
-        super().__init__(path)
+    def __init__(self, path: str, data: bytes | None = None):
+        super().__init__(path, data)
         pkg = self.pkg
         self.sheets: list[dict] = []  # {name, part, el}
         wb = pkg.xml("xl/workbook.xml")
@@ -121,6 +121,8 @@ class XlsxDocument(OoxmlDocument):
                 if el.get("name"):
                     self.add_unit([Slot(el, "name")], "tabela przestawna • pole", preview=False)
         self.collect_metadata_units()
+        self.collect_external_links()
+        self.collect_embedded()
 
     # ------------------------------------------------------------ arkusz
 
@@ -205,7 +207,7 @@ class XlsxDocument(OoxmlDocument):
         renames: dict[str, str] = {}
         taken: set[str] = set()
         for i, sh in enumerate(self.sheets):
-            uid = f"SN{i}"
+            uid = getattr(self, "id_prefix", "") + f"SN{i}"
             new = sh["el"].get("name")
             if uid in self.sheet_units and new != self.sheet_units[uid]:
                 clean = _BAD_SHEET_CHARS.sub("", new).strip().strip("'")[:31] or f"Arkusz{i + 1}"
@@ -313,3 +315,9 @@ class XlsxDocument(OoxmlDocument):
                 hf.insert(0, footer)
         text = footer.text or ""
         footer.text = re.sub(r"&R[^&]*$", "", text) + f"&RID: {sid}"
+
+
+    def prefix_ids(self, prefix: str) -> None:
+        super().prefix_ids(prefix)
+        self.sheet_units = {prefix + k: v for k, v in self.sheet_units.items()}
+        self._numc = {prefix + k: v for k, v in self._num_cells.items()}

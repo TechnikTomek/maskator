@@ -185,3 +185,9 @@ textarea.paste { min-height: 160px; resize: vertical; font-family: var(--font); 
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; z-index: 100; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.doc-section { margin-bottom: 22px; }
+.slide-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; background: var(--surface-2); }
+.slide-card .unit { margin-bottom: 4px; }
+.notes { border-left: 3px solid var(--border); padding-left: 10px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.hidden-unit { font-size: 12.5px; margin-top: 4px; }

@@ -120,11 +120,123 @@ def make_xlsx():
     wb.save(os.path.join(OUT, "lista_plac.xlsx"))
 
 
+def _exif_jpeg() -> bytes:
+    """Mały obrazek JPEG z EXIF (autor = osoba z dokumentu) – test czyszczenia metadanych obrazów."""
+    import io
+
+    from PIL import Image
+
+    img = Image.new("RGB", (64, 32), (58, 91, 217))
+    exif = Image.Exif()
+    exif[0x013B] = "Jan Kowalski"  # Artist
+    exif[0x8298] = "Bystrzak Consulting"  # Copyright
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif.tobytes())
+    return buf.getvalue()
+
+
+def make_docx():
+    import io
+
+    from docx import Document
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+    from docx.shared import Pt, RGBColor
+
+    doc = Document()
+    doc.core_properties.author = "Anna Wiśniewska"
+    doc.core_properties.last_modified_by = "Jan Kowalski"
+    doc.core_properties.title = "Notatka – Jan Kowalski"
+    doc.core_properties.comments = f"PESEL {PESEL_JAN}"
+    sec = doc.sections[0]
+    sec.header.paragraphs[0].text = "Bystrzak Consulting sp. z o.o. – poufne"
+    sec.footer.paragraphs[0].text = "Kontakt: +48 601 234 567, anna.wisniewska@bystrzak-consulting.pl"
+
+    doc.add_heading("Notatka służbowa", level=1)
+    p = doc.add_paragraph("Spotkanie z Panem ")
+    r = p.add_run("Janem ")
+    r.bold = True
+    r2 = p.add_run("Kowal")
+    r2.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
+    p.add_run("skim odbyło się w Krakowie. ")
+    p.add_run(f"Jego PESEL to {PESEL_JAN}, a numer konta {IBAN}.")
+    para = doc.add_paragraph("Koordynatorką projektu jest Anna Wiśniewska.")
+    doc.add_comment(para.runs, text="Anna Wiśniewska potwierdzi termin z Markiem Zającem.", author="Anna Wiśniewska",
+                    initials="AW")
+
+    t = doc.add_table(rows=3, cols=3)
+    t.style = "Table Grid"
+    for i, row in enumerate([["Osoba", "E-mail", "Telefon"],
+                             ["Jan Kowalski", "jan.kowalski@poczta-testowa.pl", "601 234 567"],
+                             ["Anna Wiśniewska", "anna.wisniewska@bystrzak-consulting.pl", "602-345-678"]]):
+        for j, val in enumerate(row):
+            t.cell(i, j).text = val
+            if i == 0:
+                t.cell(i, j).paragraphs[0].runs[0].font.bold = True
+
+    # śledzona zmiana: usunięty tekst nadal siedzi w pliku
+    p3 = doc.add_paragraph("Do wiadomości: ")
+    p3._p.append(parse_xml(
+        f'<w:del {nsdecls("w")} w:id="1" w:author="Jan Kowalski" w:date="2026-11-01T10:00:00Z">'
+        '<w:r><w:delText xml:space="preserve">Marek Zając (DOWÓD ' + DOWOD + ')</w:delText></w:r></w:del>'))
+    # hiperłącze mailto
+    rid = doc.part.relate_to("mailto:jan.kowalski@poczta-testowa.pl",
+                             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                             is_external=True)
+    p4 = doc.add_paragraph("Napisz: ")
+    p4._p.append(parse_xml(
+        f'<w:hyperlink {nsdecls("w", "r")} r:id="{rid}"><w:r><w:rPr><w:u w:val="single"/></w:rPr>'
+        '<w:t>jan.kowalski@poczta-testowa.pl</w:t></w:r></w:hyperlink>'))
+    doc.add_picture(io.BytesIO(_exif_jpeg()))
+    for r in doc.paragraphs[-1].runs:
+        r.font.size = Pt(10)
+    doc.save(os.path.join(OUT, "notatka.docx"))
+
+
+def make_pptx():
+    import io
+
+    from pptx import Presentation
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()
+    prs.core_properties.author = "Anna Wiśniewska"
+    prs.core_properties.last_modified_by = "Jan Kowalski"
+    s1 = prs.slides.add_slide(prs.slide_layouts[0])
+    s1.shapes.title.text = "Oferta dla Jana Kowalskiego"
+    s1.placeholders[1].text = "Przygotowała: Anna Wiśniewska, Bystrzak Consulting sp. z o.o."
+    s1.notes_slide.notes_text_frame.text = "Zadzwonić do Anny Wiśniewskiej: +48 601 234 567. Klient: Jan Kowalski."
+
+    s2 = prs.slides.add_slide(prs.slide_layouts[5])
+    s2.shapes.title.text = "Zespół"
+    rows = [["Osoba", "PESEL", "E-mail"], ["Jan Kowalski", PESEL_JAN, "jan.kowalski@poczta-testowa.pl"],
+            ["Anna Wiśniewska", PESEL_ANNA, "anna.wisniewska@bystrzak-consulting.pl"]]
+    tbl = s2.shapes.add_table(3, 3, Inches(0.5), Inches(1.6), Inches(9), Inches(1.5)).table
+    for i, row in enumerate(rows):
+        for j, val in enumerate(row):
+            tbl.cell(i, j).text = val
+            tbl.cell(i, j).text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+    pic = s2.shapes.add_picture(io.BytesIO(_exif_jpeg()), Inches(8.5), Inches(4.5))
+    pic._element.nvPicPr.cNvPr.set("descr", "Zdjęcie: Jan Kowalski")
+
+    s3 = prs.slides.add_slide(prs.slide_layouts[5])
+    s3.shapes.title.text = "Wyniki – Marek Zając"
+    data = CategoryChartData()
+    data.categories = ["Jan Kowalski", "Anna Wiśniewska", "Marek Zając"]
+    data.add_series("Sprzedaż", (120, 95, 60))
+    s3.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(1.5), Inches(8), Inches(5), data)
+    prs.save(os.path.join(OUT, "prezentacja.pptx"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     make_txt()
     make_csv()
     make_xlsx()
+    make_docx()
+    make_pptx()
     with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8") as fh:
         fh.write("# Pliki przykładowe\n\nWszystkie dane są FIKCYJNE (numery wygenerowane z poprawnymi sumami kontrolnymi).\n"
                  "Pliki generuje `scripts/make_samples.py`.\n\n")

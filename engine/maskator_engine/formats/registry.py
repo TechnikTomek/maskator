@@ -10,8 +10,28 @@ SUPPORTED = {
     ".txt": "txt", ".md": "txt", ".markdown": "txt", ".log": "txt",
     ".csv": "csv",
     ".xlsx": "xlsx", ".xlsm": "xlsx",
+    ".docx": "docx", ".docm": "docx",
+    ".pptx": "pptx", ".pptm": "pptx",
 }
-PLANNED = {".docx": "etap 2", ".pptx": "etap 2", ".pdf": "etap 3"}
+PLANNED = {".pdf": "etap 3"}
+
+
+def ooxml_class_for(name: str):
+    ext = os.path.splitext(name)[1].lower()
+    kind = SUPPORTED.get(ext)
+    if kind == "xlsx":
+        from .xlsx import XlsxDocument
+
+        return XlsxDocument
+    if kind == "docx":
+        from .docx import DocxDocument
+
+        return DocxDocument
+    if kind == "pptx":
+        from .pptx import PptxDocument
+
+        return PptxDocument
+    return None
 
 
 def open_document(path: str) -> Document:
@@ -27,10 +47,8 @@ def open_document(path: str) -> Document:
         from .csv_ import CsvDocument
 
         return CsvDocument(path)
-    if kind == "xlsx":
-        from .xlsx import XlsxDocument
-
-        return XlsxDocument(path)
+    if kind in ("xlsx", "docx", "pptx"):
+        return ooxml_class_for(path)(path)
     if ext in PLANNED:
         raise EngineError("format_planned", f"Format {ext} będzie obsługiwany w kolejnym etapie ({PLANNED[ext]}).")
     raise EngineError("unsupported_format", f"Nieobsługiwany format pliku: {ext or '(brak rozszerzenia)'}")

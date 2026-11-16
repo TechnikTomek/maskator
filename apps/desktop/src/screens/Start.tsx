@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useFileDrop } from "../useDrop";
 import { errorText, I18nContext, useT } from "../i18n";
 
-const EXT = ["xlsx", "xlsm", "csv", "txt", "md", "docx", "pptx", "pdf"];
+const EXT = ["docx", "docm", "pptx", "pptm", "xlsx", "xlsm", "csv", "txt", "md"];
 
 export default function Start({
   hasJob,

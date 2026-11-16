@@ -64,15 +64,15 @@ class Slot:
             return
         self.el.text = value
         tag = etree.QName(self.el).localname
-        if tag == "t" and etree.QName(self.el).namespace in (NS["s"], NS["w"]):
+        if tag in ("t", "delText", "instrText") and etree.QName(self.el).namespace in (NS["s"], NS["w"]):
             if value != value.strip():
                 self.el.set(XML_SPACE, "preserve")
 
 
 class OoxmlPackage:
-    def __init__(self, path: str):
+    def __init__(self, path, data: bytes | None = None):
         try:
-            with zipfile.ZipFile(path) as z:
+            with zipfile.ZipFile(io.BytesIO(data) if data is not None else path) as z:
                 self.infos = z.infolist()
                 self.parts: dict[str, bytes] = {i.filename: z.read(i.filename) for i in self.infos}
         except zipfile.BadZipFile as exc:
@@ -183,11 +183,63 @@ def _natural(name: str):
 class OoxmlDocument(Document):
     """Baza dla XLSX/DOCX/PPTX: jednostki zbudowane ze slotów XML + metadane."""
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, data: bytes | None = None):
         super().__init__(path)
-        self.pkg = OoxmlPackage(path)
+        self.pkg = OoxmlPackage(path, data)
         self.slots: dict[str, list[Slot]] = {}
         self._uid = 0
+        self.children: list[tuple[str, "OoxmlDocument", str]] = []
+
+    # ------------------------------------------------------------ osadzone dokumenty (np. arkusz z danymi wykresu)
+
+    def collect_embedded(self) -> None:
+        """Wykresy w DOCX/PPTX trzymają dane w osadzonym XLSX – to też trzeba zanonimizować."""
+        from .registry import ooxml_class_for
+
+        n = 0
+        for name in list(self.pkg.order):
+            if "/embeddings/" not in name:
+                continue
+            cls = ooxml_class_for(name)
+            if cls is None:
+                continue
+            try:
+                child = cls(name, data=self.pkg.parts[name])
+            except Exception:  # noqa: BLE001 – uszkodzone osadzenie nie blokuje całego dokumentu
+                continue
+            n += 1
+            prefix = f"X{n}."
+            child.prefix_ids(prefix)
+            for u in child.units:
+                u.loc = f"osadzony plik {posixpath.basename(name)} • {u.loc}"
+                u.preview = False
+                self.units.append(u)
+            self.children.append((name, child, prefix))
+
+    def prefix_ids(self, prefix: str) -> None:
+        mapping = {}
+        for u in self.units:
+            mapping[u.id] = prefix + u.id
+            u.id = mapping[u.id]
+        self.slots = {mapping.get(k, prefix + k): v for k, v in self.slots.items()}
+        self.id_prefix = prefix
+
+    def _uid_local(self, uid: str) -> str:
+        p = getattr(self, "id_prefix", "")
+        return uid[len(p):] if p and uid.startswith(p) else uid
+
+    def _sync_children(self) -> None:
+        for name, child, _ in self.children:
+            self.pkg.parts[name] = child.pkg.to_bytes()
+
+    # ------------------------------------------------------------ linki zewnętrzne (mailto:, http…) w relacjach
+
+    def collect_external_links(self) -> None:
+        for rp in self.pkg.glob("*.rels"):
+            root = self.pkg.xml(rp)
+            for rel in root.findall("pr:Relationship", NS):
+                if rel.get("TargetMode") == "External" and rel.get("Target"):
+                    self.add_unit([Slot(rel, "Target")], "hiperłącze", "link", preview=False)
 
     def add_unit(self, slots: list[Slot], loc: str, kind: str = "text", span_filter=None, preview: bool = True,
                  uid: str | None = None) -> TextUnit | None:
@@ -210,7 +262,12 @@ class OoxmlDocument(Document):
                 self.add_unit(slots, f"{loc} • akapit {i + 1}")
 
     def apply(self, edits: dict[str, list[Span]]) -> None:
+        for _, child, prefix in self.children:
+            child.apply({k: v for k, v in edits.items() if k.startswith(prefix)})
+        child_prefixes = tuple(p for _, _, p in self.children)
         for u in self.units:
+            if child_prefixes and u.id.startswith(child_prefixes):
+                continue
             spans = edits.get(u.id)
             if not spans:
                 continue
@@ -278,6 +335,14 @@ class OoxmlDocument(Document):
             for rel in root.findall("pr:Relationship", NS):
                 if rel.get("Type", "").endswith("/thumbnail"):
                     root.remove(rel)
+        # EXIF/XMP w obrazach (aparat, GPS, autor)
+        from .imagemeta import strip_image_metadata
+
+        for name in pkg.order:
+            if "/media/" in name and name not in pkg._xml:
+                pkg.parts[name] = strip_image_metadata(name, pkg.parts[name])
+        for _, child, _ in self.children:
+            child.scrub_metadata()
         self.scrub_format_specific()
 
     def scrub_format_specific(self) -> None:  # noqa: B027
@@ -330,4 +395,5 @@ class OoxmlDocument(Document):
         pass
 
     def save(self, path: str) -> None:
+        self._sync_children()
         safe_write(path, self.pkg.to_bytes())

@@ -389,6 +389,30 @@ function DocBody({
     );
   }
 
+  if (doc.layout?.type === "sections") {
+    const used = new Set(doc.layout.sections.flatMap((s) => s.units));
+    const others = doc.units.filter((u) => !used.has(u.id));
+    return (
+      <>
+        {doc.layout.sections.map((s, i) => (
+          <section key={i} className={doc.format === "pptx" ? "slide-card" : "doc-section"}>
+            <h3>{s.title}</h3>
+            {s.units
+              .map((id) => byId[id])
+              .filter(Boolean)
+              .map((u) => (
+                <div key={u.id} className={u.loc.includes("notatki") ? "notes" : u.preview ? "" : "hidden-unit"}>
+                  {!u.preview && <span className="muted small">{u.loc.split(" • ").slice(-1)[0]}: </span>}
+                  {renderUnit(u, doc.id, !u.preview)}
+                </div>
+              ))}
+          </section>
+        ))}
+        {others.length > 0 && <OtherUnits units={others} renderUnit={renderUnit} docId={doc.id} title={t("editor.metadata")} />}
+      </>
+    );
+  }
+
   if (doc.format === "csv") {
     const grid: Record<number, Record<number, Unit>> = {};
     let maxC = 0;

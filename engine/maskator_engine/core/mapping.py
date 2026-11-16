@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from . import inflect
-from .fakes import FakeFactory
-from .textutil import match_case, norm_key
+from .fakes import FakeFactory, reformat_like
+from .textutil import digits_only, match_case, norm_key
+
+_NUMERIC_FMT = {"TELEFON", "PESEL", "NIP", "REGON", "IBAN", "KARTA"}
 
 REDACT_CHAR = "█"
 
@@ -70,6 +72,17 @@ class Entity:
             else:
                 r = f["full"][c]
             return match_case(occ.surface, r)
+        return self.fake_for(occ.surface)
+
+    def fake_for(self, surface: str) -> str:
+        """Fałszywka w zapisie konkretnego wystąpienia („601 234 567” vs „+48 601-234-567”)."""
+        if not self.fake or self.category not in _NUMERIC_FMT:
+            return self.fake
+        fd, sd = digits_only(self.fake), digits_only(surface)
+        if len(fd) == len(sd):
+            return reformat_like(surface, fd)
+        if self.category == "TELEFON" and len(sd) >= 9 and len(fd) >= 9:
+            return reformat_like(surface, sd[: len(sd) - 9] + fd[-9:])
         return self.fake
 
     def preview(self) -> str:
@@ -123,8 +136,7 @@ class Entity:
                 pairs.append([self.replacement_fake_for(occ), occ.surface, occ.part, True])
         else:
             for s in sorted(self.surfaces) or [self.label]:
-                pairs.append([self.fake, s, "value", True])
-                break
+                pairs.append([self.fake_for(s), s, "value", True])
         uniq: dict[str, list] = {}
         for p in pairs:
             uniq.setdefault(norm_key(p[0]) + "|" + p[1], p)
