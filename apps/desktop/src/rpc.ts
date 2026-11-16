@@ -134,9 +134,11 @@ export interface RestoreReport {
 
 export class EngineError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  detail?: string;
+  constructor(code: string, message: string, detail?: string) {
     super(message);
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -155,9 +157,9 @@ export async function call<T = unknown>(method: string, params: Record<string, u
   try {
     return await invoke<T>("engine_call", { method, params });
   } catch (e) {
-    const err = e as { code?: string; message?: string } | string;
+    const err = e as { code?: string; message?: string; detail?: string } | string;
     if (typeof err === "string") throw new EngineError("internal", err);
-    throw new EngineError(err.code ?? "internal", err.message ?? String(e));
+    throw new EngineError(err.code ?? "internal", err.message ?? String(e), err.detail);
   }
 }
 
@@ -170,3 +172,5 @@ export const keychain = {
 };
 
 export const startupFiles = () => (inTauri ? invoke<string[]>("startup_files") : noTauri<string[]>([]));
+
+export const restartEngine = () => (inTauri ? invoke<void>("engine_restart") : noTauri<void>(undefined));

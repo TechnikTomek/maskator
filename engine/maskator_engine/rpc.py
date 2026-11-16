@@ -213,13 +213,26 @@ def dispatch(engine: Engine, method: str, params: dict):
 
 
 def serve(data_dir: str) -> None:
-    out = sys.stdout
+    # Zawsze UTF-8 na potokach – niezależnie od strony kodowej Windows (cp1250/cp1252) i od tego,
+    # że spakowany PyInstallerem silnik ignoruje PYTHONIOENCODING/PYTHONUTF8.
+    out = sys.stdout.buffer
+    stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
+    if sys.stderr is None:  # proces bez konsoli – stderr może nie istnieć
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     # wszystko, co biblioteki wypiszą na stdout, trafi na stderr – stdout jest tylko dla RPC
     sys.stdout = sys.stderr
-    stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
-    engine = Engine(data_dir)
-    out.write(json.dumps({"event": "ready", "version": __version__}) + "\n")
-    out.flush()
+
+    def send(obj) -> None:
+        out.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+        out.flush()
+
+    try:
+        engine = Engine(data_dir)
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc(file=sys.stderr)
+        send({"event": "fatal", "error": {"code": "engine_start", "message": str(e)}})
+        raise
+    send({"event": "ready", "version": __version__})
     for line in stdin:
         line = line.strip()
         if not line:
@@ -237,5 +250,4 @@ def serve(data_dir: str) -> None:
             if code == "internal":
                 traceback.print_exc(file=sys.stderr)
             resp = {"id": rid, "error": {"code": code, "message": str(e)}}
-        out.write(json.dumps(resp, ensure_ascii=False) + "\n")
-        out.flush()
+        send(resp)

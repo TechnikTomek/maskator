@@ -14,6 +14,7 @@ use tokio::sync::oneshot;
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
 pub struct Engine {
+    log_path: PathBuf,
     stdin: Mutex<ChildStdin>,
     child: Mutex<Child>,
     pending: Pending,
@@ -57,13 +58,19 @@ impl Engine {
         let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
         let mut cmd = engine_command(app)?;
+        // stderr silnika do pliku: w aplikacji okienkowej Windows nie ma konsoli, a log ułatwia diagnozę
+        let log_path = data_dir.join("engine.log");
+        let stderr = match std::fs::File::create(&log_path) {
+            Ok(f) => Stdio::from(f),
+            Err(_) => Stdio::null(),
+        };
         cmd.arg("--data-dir")
             .arg(&data_dir)
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
+            .stderr(stderr);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -76,10 +83,17 @@ impl Engine {
         let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
         std::thread::spawn(move || {
-            let reader = BufReader::new(stdout);
-            for line in reader.lines() {
-                let Ok(line) = line else { break };
-                let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+            let mut reader = BufReader::new(stdout);
+            let mut buf = Vec::new();
+            loop {
+                buf.clear();
+                match reader.read_until(b'\n', &mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                // tolerancyjnie: pojedynczy zły bajt nie może zerwać komunikacji
+                let line = String::from_utf8_lossy(&buf);
+                let Ok(msg) = serde_json::from_str::<Value>(line.trim()) else { continue };
                 if let Some(id) = msg.get("id").and_then(Value::as_u64) {
                     if let Some(tx) = reader_pending.lock().unwrap().remove(&id) {
                         let _ = tx.send(msg);
@@ -90,6 +104,7 @@ impl Engine {
             reader_pending.lock().unwrap().clear();
         });
         Ok(Engine {
+            log_path,
             stdin: Mutex::new(stdin),
             child: Mutex::new(child),
             pending,
@@ -106,7 +121,7 @@ impl Engine {
             let mut stdin = self.stdin.lock().unwrap();
             if writeln!(stdin, "{line}").and_then(|_| stdin.flush()).is_err() {
                 self.pending.lock().unwrap().remove(&id);
-                return Err(json!({"code": "engine_crashed", "message": "Silnik nie odpowiada"}));
+                return Err(self.crash_error());
             }
         }
         match rx.await {
@@ -117,8 +132,30 @@ impl Engine {
                     Ok(msg.get("result").cloned().unwrap_or(Value::Null))
                 }
             }
-            Err(_) => Err(json!({"code": "engine_crashed", "message": "Silnik zakończył działanie"})),
+            Err(_) => Err(self.crash_error()),
         }
+    }
+
+    /// Błąd z końcówką logu silnika – żeby było wiadomo, CO poszło nie tak.
+    fn crash_error(&self) -> Value {
+        let tail = std::fs::read_to_string(&self.log_path)
+            .map(|t| {
+                let lines: Vec<&str> = t.lines().collect();
+                lines[lines.len().saturating_sub(12)..].join("\n")
+            })
+            .unwrap_or_default();
+        let exit = self
+            .child
+            .lock()
+            .ok()
+            .and_then(|mut c| c.try_wait().ok().flatten())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| "działa, ale nie odpowiada".into());
+        json!({
+            "code": "engine_crashed",
+            "message": "Silnik zakończył działanie",
+            "detail": format!("Proces: {exit}\nLog: {}\n{tail}", self.log_path.display())
+        })
     }
 
     pub fn kill(&self) {

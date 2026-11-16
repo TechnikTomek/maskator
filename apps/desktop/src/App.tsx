@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { call, Meta, Settings, Snapshot, startupFiles } from "./rpc";
+import { call, Meta, restartEngine, Settings, Snapshot, startupFiles } from "./rpc";
 import { errorText, I18nContext, Key, Lang, dictionaries } from "./i18n";
 import VaultGate from "./screens/VaultGate";
 import Start from "./screens/Start";
@@ -22,7 +22,7 @@ const NAV: { id: Screen; key: Key; kbd: string }[] = [
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [fatal, setFatal] = useState<string | null>(null);
+  const [fatal, setFatal] = useState<{ text: string; detail?: string } | null>(null);
   const [screen, setScreen] = useState<Screen>("start");
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [restorePath, setRestorePath] = useState<string | null>(null);
@@ -34,8 +34,9 @@ export default function App() {
   const reloadMeta = useCallback(async () => {
     try {
       setMeta(await call<Meta>("meta"));
+      setFatal(null);
     } catch (e) {
-      setFatal(errorText("pl", e));
+      setFatal({ text: errorText("pl", e), detail: (e as { detail?: string }).detail });
     }
   }, []);
 
@@ -94,7 +95,25 @@ export default function App() {
       <div className="gate">
         <div className="card">
           <h2>Maskator</h2>
-          <div className="alert err">{fatal}</div>
+          <div className="alert err">{fatal.text}</div>
+          {fatal.detail && (
+            <details open>
+              <summary className="muted small">Szczegóły (do zgłoszenia błędu)</summary>
+              <pre className="out small" style={{ userSelect: "text" }}>
+                {fatal.detail}
+              </pre>
+            </details>
+          )}
+          <button
+            className="btn"
+            onClick={async () => {
+              setFatal(null);
+              await restartEngine().catch(() => undefined);
+              reloadMeta();
+            }}
+          >
+            Spróbuj ponownie
+          </button>
         </div>
       </div>
     );
