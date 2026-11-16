@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ui-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/desktop", "run", "dev"],
+      "port": 1420,
+      "url": "http://127.0.0.1:1420"
+    },
+    {
+      "name": "engine-bridge",
+      "runtimeExecutable": "engine/.venv/bin/python",
+      "runtimeArgs": ["scripts/dev_bridge.py", "--data-dir", "/tmp/maskator-dev"],
+      "port": 1421
+    }
+  ]
+}

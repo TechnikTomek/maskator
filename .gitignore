@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+target/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+engine/dist/
+engine/build/
+*.spec.bak
+.DS_Store
+samples/out/
+dist-windows/

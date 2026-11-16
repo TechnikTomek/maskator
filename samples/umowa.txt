@@ -1,0 +1,13 @@
+UMOWA ZLECENIA nr 14/2026
+
+Zawarta w Krakowie pomiędzy firmą Bystrzak Consulting sp. z o.o. (NIP 969-879-73-09, REGON 214170759),
+z siedzibą przy ul. Lipowej 14/3, 31-526 Kraków, reprezentowaną przez Annę Wiśniewską,
+a Panem Janem Kowalskim (PESEL 57061351495, dowód osobisty AZM457616), zamieszkałym przy ul. Słonecznej 7, 30-001 Kraków.
+
+§1. Zleceniobiorca Jan Kowalski wykona audyt systemów IT. Kontakt: jan.kowalski@poczta-testowa.pl, tel. +48 601 234 567.
+§2. Wynagrodzenie 12 500,00 zł zostanie przelane na rachunek PL11 1546 5087 4556 8151 8844 7294.
+§3. Koordynatorem po stronie zleceniodawcy jest Anna Wiśniewska (anna.wisniewska@bystrzak-consulting.pl, PESEL 91022290528).
+§4. Kowalskiemu przysługuje dostęp do serwera 10.20.30.40 oraz do https://intranet.bystrzak-consulting.pl/audyt.
+
+Podpisy:
+Anna Wiśniewska                Jan Kowalski
