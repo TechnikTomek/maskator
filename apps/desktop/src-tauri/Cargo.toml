@@ -1,6 +1,6 @@
 [package]
 name = "maskator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maskator – anonimizacja dokumentów przed wysłaniem do AI"
 license = "AGPL-3.0-only"
 edition = "2021"

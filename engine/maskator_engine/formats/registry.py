@@ -12,8 +12,9 @@ SUPPORTED = {
     ".xlsx": "xlsx", ".xlsm": "xlsx",
     ".docx": "docx", ".docm": "docx",
     ".pptx": "pptx", ".pptm": "pptx",
+    ".pdf": "pdf",
 }
-PLANNED = {".pdf": "etap 3"}
+PLANNED: dict[str, str] = {}
 
 
 def ooxml_class_for(name: str):
@@ -47,6 +48,10 @@ def open_document(path: str) -> Document:
         from .csv_ import CsvDocument
 
         return CsvDocument(path)
+    if kind == "pdf":
+        from .pdf import PdfDocument
+
+        return PdfDocument(path)
     if kind in ("xlsx", "docx", "pptx"):
         return ooxml_class_for(path)(path)
     if ext in PLANNED:

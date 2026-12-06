@@ -32,6 +32,10 @@ def _zip_texts(src, prefix: str = "") -> list[tuple[str, str]]:
 
 def file_texts(path: str) -> list[tuple[str, str]]:
     """[(nazwa części, tekst)] – dla ZIP-ów (OOXML) każda część XML osobno, także w osadzonych plikach."""
+    if path.lower().endswith(".pdf"):
+        from ..formats.pdf import pdf_texts
+
+        return pdf_texts(path)
     if zipfile.is_zipfile(path):
         return _zip_texts(path)
     with open(path, "rb") as fh:

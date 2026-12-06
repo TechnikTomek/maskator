@@ -24,6 +24,7 @@ def samples(tmp_path_factory):
     make_samples.make_xlsx()
     make_samples.make_docx()
     make_samples.make_pptx()
+    make_samples.make_pdf()
     return {"dir": str(out), "facts": make_samples.FACTS}
 
 

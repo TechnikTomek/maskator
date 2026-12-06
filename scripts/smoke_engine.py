@@ -52,7 +52,7 @@ def main() -> None:
         meta = eng.call("meta")
         assert any(c["pl"] == "Miejscowość" for c in meta["categories"]), "brak polskich znaków w odpowiedzi"
         eng.call("vault.init", password="zażółć-gęślą-jaźń")
-        files = [os.path.join(ROOT, "samples", n) for n in ("notatka.docx", "prezentacja.pptx", "lista_plac.xlsx", "umowa.txt")]
+        files = [os.path.join(ROOT, "samples", n) for n in ("notatka.docx", "prezentacja.pptx", "lista_plac.xlsx", "umowa.txt", "umowa.pdf")]
         snap = eng.call("job.create", paths=files)
         assert not snap["errors"], snap["errors"]
         assert any(e["label"] == "Jan Kowalski" for e in snap["entities"])

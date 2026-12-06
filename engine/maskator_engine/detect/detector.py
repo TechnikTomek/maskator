@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from ..core import inflect
+from ..core.company import BUSINESS_ABBR, GENERIC_LEAD, LEGAL_FORMS, ORG_PREFIXES, TRIGGERS
 from ..core.names import known_surnames
 from ..core.textutil import LOWER, UPPER, digits_only, norm_key
 from . import validators as v
@@ -71,17 +72,26 @@ RE_AMOUNT = re.compile(
     r"(?<![\w,.])\d{1,3}(?:[  .]\d{3})*(?:,\d{1,2})?[  ]?(?:zł|PLN|złotych|EUR|euro|€|USD|\$)(?![\w])"
     r"|(?<![\w])(?:PLN|EUR|USD)[  ]?\d{1,3}(?:[  .]\d{3})*(?:,\d{1,2})?(?![\d])",
 )
-_COMPANY_SUFFIX = (
-    r"(?i:sp\.[  ]?z[  ]?o\.[  ]?o\.(?:[  ]?sp\.[  ]?k\.)?|spółka z ograniczoną odpowiedzialnością"
-    r"|spółka akcyjna|spółka jawna|spółka komandytowa|sp\.[  ]?k\.|sp\.[  ]?j\.|sp\.[  ]?p\.|s\.c\.|p\.s\.a\.)"
-    r"|S\.A\.|SA(?![\w])"
-)
-RE_COMPANY = re.compile(
-    rf"(?<![\w])(?:[„\"])?((?:[{UPPER}0-9&][\w{LOWER}&.'\-]*)(?:[  ]+(?:[{UPPER}0-9&][\w{LOWER}&.'\-]*|i|&)){{0,4}})(?:[”\"])?"
-    rf"[  ]+({_COMPANY_SUFFIX})"
-)
 _WORD = rf"[{UPPER}][{LOWER}]+(?:-[{UPPER}][{LOWER}]+)?"
 _WORD_UP = rf"[{UPPER}]{{2,}}(?:-[{UPPER}]{{2,}})?"
+_NAME_WORD = (
+    rf"(?:[{UPPER}0-9&](?:[\w&'\-]|\.(?=\w))*"  # Alfa, PKO, 4F, Allegro.pl (bez kropki na końcu)
+    rf"|[{LOWER}]{{1,2}}[{UPPER}](?:[\w\-]|\.(?=\w))*)"  # mBank, eObuwie, iSpot
+)
+_NAME_SEQ = rf"{_NAME_WORD}(?:[  ]+(?:{_NAME_WORD}|i|&|and|of|de)){{0,4}}"
+_QUOTED = r"[„“\"«][^„”“\"«»\n]{1,60}?[”“\"»]"
+RE_COMPANY = re.compile(rf"(?<![\w])({_QUOTED}|{_NAME_SEQ})[  ]+(?:{LEGAL_FORMS})(?![\w])")
+_ORG_PREFIX = "|".join(sorted({w for p in ORG_PREFIXES for w in (p, p[0].lower() + p[1:])}, key=len, reverse=True))
+RE_ORG = re.compile(
+    rf"(?<![\w])({_ORG_PREFIX})[  ]+({_QUOTED}|{_NAME_WORD}"
+    rf"(?:[  ]+(?:(?:i|im\.|dla|w|na|ds\.)[  ]+)?(?!(?:{_ORG_PREFIX})(?![\w])){_NAME_WORD}){{0,5}})"
+)
+RE_ABBR = re.compile(
+    rf"(?<![\w]){BUSINESS_ABBR}[  ]+(?:{_QUOTED}(?:[  ]+{_WORD}[  ]+{_WORD})?|{_NAME_WORD}(?:[  ]+{_NAME_WORD}){{0,3}})"
+)
+_TRIG = "|".join(sorted({w for t in TRIGGERS for w in (t, t[0].upper() + t[1:])}, key=len, reverse=True))
+RE_TRIGGERED = re.compile(rf"(?<![\w])(?:{_TRIG})[  ]+({_QUOTED}|{_NAME_WORD}(?:[  ]+{_NAME_WORD}){{0,2}})(?![\w])")
+_WORD_ONLY = re.compile(r"[\w&.'\-]+")
 RE_NAME_PAIR = re.compile(rf"(?<![\w])({_WORD}|{_WORD_UP})[  ]+({_WORD}|{_WORD_UP})(?![\w])")
 
 _NOT_SURNAME = {
@@ -192,15 +202,7 @@ class Detector:
             for m in RE_AMOUNT.finditer(text):
                 add(Hit(m.start(), m.end(), "KWOTA", "KWOTA:" + norm_key(m.group()), m.group(), 60))
         if self._on("FIRMA"):
-            for m in RE_COMPANY.finditer(text):
-                name = m.group(1)
-                # odetnij słowa ogólne na początku („Umowa z ACME sp. z o.o.”)
-                words = name.split()
-                while len(words) > 1 and words[0].lower() in {"umowa", "firma", "spółka", "klient", "dostawca", "z", "w", "dla", "przez"}:
-                    words = words[1:]
-                start = m.start(1) + name.index(words[0])
-                s = text[start:m.end()]
-                add(Hit(start, m.end(), "FIRMA", "FIRMA:" + norm_key(s), s, 45))
+            hits.extend(self._companies(text))
         if self._on("OSOBA"):
             hits.extend(self._persons(text))
         for term, cat in self.custom_terms:
@@ -213,6 +215,52 @@ class Detector:
                 if m.end() > m.start():
                     add(Hit(m.start(), m.end(), cat, f"{cat}:" + norm_key(m.group()), m.group(), 6))
         return resolve_overlaps(hits)
+
+    # ------------------------------------------------------------ firmy
+
+    def _companies(self, text: str) -> list[Hit]:
+        out: list[Hit] = []
+
+        def add(start: int, end: int, prio: int, legal: bool = False) -> None:
+            seg = text[start:end].rstrip(" ,  ")
+            if not legal and seg.endswith(".") and not re.search(r"(?:^|[\s.])\w{1,3}\.$", seg):
+                seg = seg[:-1]  # kropka kończąca zdanie, nie skrót
+            out.append(Hit(start, start + len(seg), "FIRMA", "FIRMA:" + norm_key(seg.strip("„”\"“«»")), seg, prio))
+
+        # 1) nazwa + forma prawna: „Alfa sp. z o.o.”, „mBank S.A.”, „Siemens GmbH”
+        for m in RE_COMPANY.finditer(text):
+            start = m.start(1)
+            name = m.group(1)
+            if not name.startswith(("„", "“", '"', "«")):
+                # odetnij słowa ogólne na początku („Umowa z ACME sp. z o.o.”, „Zamawiający Alfa S.A.”)
+                words = list(_WORD_ONLY.finditer(name))
+                k = 0
+                while k < len(words) - 1 and words[k].group().lower() in GENERIC_LEAD:
+                    k += 1
+                if words[k].group().lower() in GENERIC_LEAD:
+                    continue
+                start += words[k].start()
+            add(start, m.end(), 45, legal=True)
+        # 2) organizacje: „Fundacja Dobre Serce”, „Kancelaria Prawna Nowak”
+        for m in RE_ORG.finditer(text):
+            add(m.start(), m.end(), 45)
+        # 3) skróty działalności: „P.H.U. MARPOL”, „PPHU „Janex” Jan Nowak”
+        for m in RE_ABBR.finditer(text):
+            add(m.start(), m.end(), 44)
+        # 4) nazwa po słowie „firma”, „spółka”, „kontrahent”… – tylko gdy to nie osoba
+        idx = inflect.first_name_index()
+        for m in RE_TRIGGERED.finditer(text):
+            name = m.group(1)
+            parts = name.split()
+            if not name.startswith(("„", "“", '"', "«")):
+                if parts[0].lower() in GENERIC_LEAD or parts[0] in _NOT_SURNAME:
+                    continue
+                if len(parts) == 2 and person_reading(parts[0], parts[1], idx):
+                    continue
+                if len(parts) == 1 and (parts[0] in idx or len(parts[0]) < 3):
+                    continue
+            add(m.start(1), m.end(1), 50)
+        return out
 
     # ------------------------------------------------------------ osoby
 

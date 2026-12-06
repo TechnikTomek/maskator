@@ -12,11 +12,11 @@ Maskator jest wydany na licencji **AGPL-3.0-only** (plik `LICENSE`). Wszystkie p
 | cryptography | Apache-2.0 / BSD-3-Clause | AES-256-GCM |
 | argon2-cffi | MIT | Argon2id (klucz z hasła głównego) |
 | cffi | MIT | zależność argon2-cffi |
+| PyMuPDF (MuPDF) | AGPL-3.0 | odczyt i prawdziwa redakcja PDF – to ona wymusza AGPL dla całości |
 | Python (CPython) | PSF-2.0 | interpreter dołączany przez PyInstaller |
 | PyInstaller (bootloader) | GPL-2.0 z wyjątkiem dla bootloadera | pakowanie silnika |
 
-Planowane w kolejnych etapach: **PyMuPDF** (AGPL-3.0, redakcja PDF – to ona wymusza AGPL dla całości),
-python-docx / python-pptx (MIT), **spaCy** (MIT) + model `pl_core_news_*` (GPL-3.0), **Tesseract OCR** (Apache-2.0).
+Planowane w kolejnych etapach: python-docx / python-pptx (MIT), **spaCy** (MIT) + model `pl_core_news_*` (GPL-3.0), **Tesseract OCR** (Apache-2.0).
 
 ## Aplikacja desktopowa
 

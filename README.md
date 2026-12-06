@@ -8,9 +8,10 @@ Działa w 100% offline – dokumenty nigdy nie opuszczają komputera.
 
 ## Jak to działa
 
-1. Upuszczasz plik: DOCX, PPTX, XLSX, CSV, TXT lub MD (PDF w etapie 3).
+1. Upuszczasz plik: DOCX, PPTX, XLSX, PDF, CSV, TXT lub MD.
 2. Maskator podświetla dane wrażliwe (PESEL, NIP, REGON, IBAN, dowód, paszport, telefon, e-mail, adresy,
-   karty, IP, URL, daty urodzenia, osoby, firmy). Możesz zaznaczać tekst ręcznie i odznaczać fałszywe trafienia.
+   karty, IP, URL, daty urodzenia, osoby, firmy i organizacje). Możesz zaznaczać tekst ręcznie (przeciągnij
+   lewym przyciskiem myszy i wybierz kategorię) i odznaczać fałszywe trafienia.
 3. Dla każdej encji lub całej kategorii wybierasz tryb:
    - **Formułka** – `Jan Nowak` → `[OSOBA_1]` (odwracalne),
    - **Zaczernienie** – `█████` (nieodwracalne; oryginał nie trafia nawet do sejfu),
@@ -129,7 +130,10 @@ korzysta, jest usuwany z buildu.
 1. ✅ Szkielet aplikacji, XLSX/CSV/TXT, 3 tryby, sejf, przywracanie, CI z instalatorem Windows
 2. ✅ DOCX i PPTX: akapity i tabele, nagłówki/stopki, przypisy, komentarze, śledzone zmiany, kody pól,
    hiperłącza, notatki prelegenta, SmartArt, wykresy z osadzonym arkuszem danych, tekst alternatywny, EXIF w obrazach
-3. PDF (prawdziwa redakcja PyMuPDF + nakładanie tekstu) i OCR (Tesseract dołączony do instalatora)
+3. ✅ PDF: prawdziwa redakcja (tekst usuwany z treści strony, zamiennik nakładany w tym samym miejscu),
+   komentarze, pola formularzy, metadane, załączniki; wiele firm w jednym dokumencie (formy prawne polskie
+   i zagraniczne, fundacje/stowarzyszenia, P.H.U., nazwy w cudzysłowie, samodzielne i odmienione wzmianki).
+   Do zrobienia: OCR skanów (Tesseract dołączony do instalatora)
 4. NER (spaCy/ONNX), profile reguł, ulepszony batch
 5. Podpis instalatora, MSI per-machine dla firm, ARM64
 

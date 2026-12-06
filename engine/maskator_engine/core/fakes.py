@@ -171,13 +171,17 @@ class FakeFactory:
         if category == "MIASTO":
             return self._unique(f.city)
         if category == "FIRMA":
-            m = re.search(r"(?i)(sp\..*|spółka.*|S\.A\.|SA|s\.c\.)$", original.strip())
-            suffix = m.group(1) if m else ""
+            from .company import BUSINESS_ABBR, ORG_PREFIXES, split_company
+
+            _, suffix = split_company(original.strip())
+            first = original.strip().split()[0] if original.strip() else ""
+            # zachowaj rodzaj podmiotu: „Fundacja X” → „Fundacja Y”, „P.H.U. X” → „P.H.U. Y”
+            lead = first if first in ORG_PREFIXES or re.fullmatch(BUSINESS_ABBR, first) else ""
 
             def gen():
-                base = re.sub(r"(?i)\s+(sp\..*|s\.a\.|s\.c\.)$", "", f.company()).strip()
-                base = re.sub(r"^(FPUH|PPUH|PHU|FHU|PPH|P\.P\.H\.U\.|Grupa)\s+", "", base)
-                return f"{base} {suffix}".strip()
+                base = split_company(f.company())[0]
+                base = re.sub(r"^(FPUH|PPUH|PHU|FHU|PPH|P\.P\.H\.U\.|Grupa|Spółdzielnia|Stowarzyszenie|Fundacja)\s+", "", base)
+                return " ".join(x for x in (lead, base, suffix) if x)
             return self._unique(gen)
         if category == "DATA":
             def gen():

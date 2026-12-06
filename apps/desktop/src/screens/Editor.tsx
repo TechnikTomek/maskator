@@ -44,42 +44,58 @@ export default function Editor({
     setErr(null);
     try {
       setSnap(await call<Snapshot>(method, { job_id: jobId, ...params }));
+      if (method === "job.mark") window.getSelection()?.removeAllRanges();
     } catch (e) {
       setErr(errorText(lang, e));
     }
     setPop(null);
   };
 
-  // ---- zaznaczanie tekstu myszką
-  const onMouseUp = (e: RMouseEvent) => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    const startEl = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) as Element;
-    const endEl = (range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement) as Element;
-    const u1 = startEl?.closest("[data-unit]");
-    const u2 = endEl?.closest("[data-unit]");
-    if (!u1 || u1 !== u2) return;
-    const offset = (node: Node, off: number) => {
-      const r = document.createRange();
-      r.setStart(u1, 0);
-      r.setEnd(node, off);
-      return r.toString().length;
+  // ---- zaznaczanie tekstu myszką (lewy przycisk)
+  // Nasłuch na całym dokumencie: zaznaczenie może skończyć się poza obszarem tekstu.
+  useEffect(() => {
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button !== 0 || (e.target as Element | null)?.closest?.(".pop")) return;
+      const body = bodyRef.current;
+      const sel = window.getSelection();
+      if (!body || !sel || sel.isCollapsed || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (!body.contains(range.commonAncestorContainer)) return;
+      const elOf = (n: Node) => (n.nodeType === 1 ? (n as Element) : n.parentElement);
+      const u1 = elOf(range.startContainer)?.closest("[data-unit]");
+      const u2 = elOf(range.endContainer)?.closest("[data-unit]");
+      if (!u1 || u1 !== u2) return;
+      const offset = (node: Node, off: number) => {
+        const r = document.createRange();
+        r.setStart(u1, 0);
+        r.setEnd(node, off);
+        return r.toString().length;
+      };
+      const start = offset(range.startContainer, range.startOffset);
+      const end = offset(range.endContainer, range.endOffset);
+      const text = range.toString();
+      if (!text.trim() || end <= start) return;
+      setPop({
+        kind: "select",
+        x: Math.max(8, Math.min(e.clientX, window.innerWidth - 320)),
+        y: Math.max(8, Math.min(e.clientY + 12, window.innerHeight - 360)),
+        doc: (u1 as HTMLElement).dataset.doc!,
+        unit: (u1 as HTMLElement).dataset.unit!,
+        start,
+        end,
+        text,
+      });
     };
-    const start = offset(range.startContainer, range.startOffset);
-    const end = offset(range.endContainer, range.endOffset);
-    const text = range.toString();
-    if (!text.trim()) return;
-    setPop({
-      kind: "select",
-      x: Math.min(e.clientX, window.innerWidth - 320),
-      y: Math.min(e.clientY + 12, window.innerHeight - 360),
-      doc: (u1 as HTMLElement).dataset.doc!,
-      unit: (u1 as HTMLElement).dataset.unit!,
-      start,
-      end,
-      text,
-    });
+    document.addEventListener("mouseup", onMouseUp);
+    return () => document.removeEventListener("mouseup", onMouseUp);
+  }, []);
+
+  // Kliknięcie obok zamyka okienko – ale nie „kliknięcie”, które przeglądarka wysyła
+  // zaraz po puszczeniu przycisku na końcu zaznaczania (wtedy okienko znikało od razu).
+  const closePopOnClick = () => {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    setPop(null);
   };
 
   const onHlClick = (e: RMouseEvent, oid: string, eid: string) => {
@@ -161,7 +177,7 @@ export default function Editor({
   }
 
   return (
-    <div className="page wide" onClick={() => setPop(null)}>
+    <div className="page wide" onClick={closePopOnClick}>
       <div className="row" style={{ marginBottom: 12 }}>
         <h1 className="grow">{t("nav.editor")}</h1>
         <span className="muted small">{t("editor.selectHint")}</span>
@@ -194,7 +210,7 @@ export default function Editor({
               </button>
             ))}
           </div>
-          <div className="doc-body" ref={bodyRef} onMouseUp={onMouseUp}>
+          <div className="doc-body" ref={bodyRef}>
             {doc && <DocBody doc={doc} renderUnit={renderUnit} t={t} />}
           </div>
         </section>

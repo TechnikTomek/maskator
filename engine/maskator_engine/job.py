@@ -12,6 +12,7 @@ from collections import Counter
 
 from .core import inflect
 from .core.categories import CATEGORIES, MODES
+from .core.company import short_name
 from .core.fakes import FakeFactory
 from .core.instructions import ai_instruction
 from .core.leakcheck import NUMERIC, build_needles, leak_check
@@ -153,6 +154,21 @@ class AnonJob:
                     part, case = words[m.group(1)]
                     self._add_occurrence(doc_id, u.id, m.start(), m.end(), "OSOBA", e.key, m.group(),
                                          {"case": case, "part": part})
+        # firmy: sama nazwa bez formy prawnej („InPost” po „InPost sp. z o.o.”), także odmieniona („InPostu”)
+        for e in [x for x in self.entities.values() if x.category == "FIRMA"]:
+            cores = {c for c in (short_name(s) for s in e.surfaces | {e.label}) if c}
+            if not cores:
+                continue
+            alts = []
+            for c in sorted(cores, key=len, reverse=True):
+                alt = re.escape(c)
+                if " " not in c and re.search(r"[bcdfghjklłmnprstwzBCDFGHJKLŁMNPRSTWZ]$", c):
+                    alt += r"(?:u|owi|em|ie|a|y)?"  # Orlen → Orlenu, Orlenem; InPost → InPostu
+                alts.append(alt)
+            rx = re.compile(r"(?<![\w„“\"])(?:" + "|".join(alts) + r")(?![\w])")
+            for doc_id, u in self._all_units():
+                for m in rx.finditer(u.text):
+                    self._add_occurrence(doc_id, u.id, m.start(), m.end(), "FIRMA", e.key, m.group(), {"part": "short"})
         for e in [x for x in self.entities.values() if getattr(x, "manual", False) and x.category != "OSOBA"]:
             for s in list(e.surfaces):
                 rx = re.compile(r"(?<![\w])" + re.escape(s) + r"(?![\w])", re.IGNORECASE)

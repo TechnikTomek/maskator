@@ -1,6 +1,6 @@
 [project]
 name = "maskator-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Silnik anonimizacji dokumentów Maskator (offline)"
 license = "AGPL-3.0-only"
 requires-python = ">=3.11"
@@ -10,6 +10,7 @@ dependencies = [
   "faker>=30",
   "cryptography>=43",
   "argon2-cffi>=23.1",
+  "pymupdf>=1.24",
 ]
 
 [project.optional-dependencies]

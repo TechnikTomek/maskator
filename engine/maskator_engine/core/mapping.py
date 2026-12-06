@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from . import inflect
+from .company import split_company
 from .fakes import FakeFactory, reformat_like
 from .textutil import digits_only, match_case, norm_key
 
@@ -76,6 +77,11 @@ class Entity:
 
     def fake_for(self, surface: str) -> str:
         """Fałszywka w zapisie konkretnego wystąpienia („601 234 567” vs „+48 601-234-567”)."""
+        if self.fake and self.category == "FIRMA":
+            core, suffix = split_company(surface)
+            if not suffix:  # wzmianka bez formy prawnej („InPost”) → fałszywka też bez niej
+                return split_company(self.fake)[0] or self.fake
+            return self.fake
         if not self.fake or self.category not in _NUMERIC_FMT:
             return self.fake
         fd, sd = digits_only(self.fake), digits_only(surface)

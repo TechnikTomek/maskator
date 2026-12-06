@@ -230,6 +230,37 @@ def make_pptx():
     prs.save(os.path.join(OUT, "prezentacja.pptx"))
 
 
+def make_pdf():
+    """Umowa jako PDF: tekst z polskimi znakami, nazwisko złamane między wierszami, komentarz,
+    pole formularza i metadane z danymi osobowymi."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    font = pymupdf.Font("helv")
+    page.insert_font(fontname="F0", fontbuffer=font.buffer)
+    lines = [ln for ln in TEXT.splitlines()]
+    lines.insert(3, "Pełnomocnikiem zleceniodawcy jest Marek")
+    lines.insert(4, "Zając, tel. 602-345-678.")
+    y = 60
+    for ln in lines:
+        while len(ln) > 95:  # proste łamanie wierszy
+            cut = ln.rfind(" ", 0, 95)
+            page.insert_text((50, y), ln[:cut], fontname="F0", fontsize=9)
+            ln, y = ln[cut + 1:], y + 13
+        page.insert_text((50, y), ln, fontname="F0", fontsize=9)
+        y += 13
+    annot = page.add_text_annot((400, 40), "Sprawdzić PESEL Jana Kowalskiego: " + PESEL_JAN)
+    annot.set_info(title="Anna Wiśniewska")
+    annot.update()
+    w = pymupdf.Widget()
+    w.field_name, w.field_type = "zleceniobiorca", pymupdf.PDF_WIDGET_TYPE_TEXT
+    w.rect, w.field_value = pymupdf.Rect(50, y + 20, 300, y + 38), "Jan Kowalski"
+    page.add_widget(w)
+    doc.set_metadata({"author": "Anna Wiśniewska", "title": "Umowa – Jan Kowalski", "creator": "Bystrzak Consulting"})
+    doc.save(os.path.join(OUT, "umowa.pdf"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     make_txt()
@@ -237,6 +268,7 @@ if __name__ == "__main__":
     make_xlsx()
     make_docx()
     make_pptx()
+    make_pdf()
     with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8") as fh:
         fh.write("# Pliki przykładowe\n\nWszystkie dane są FIKCYJNE (numery wygenerowane z poprawnymi sumami kontrolnymi).\n"
                  "Pliki generuje `scripts/make_samples.py`.\n\n")
