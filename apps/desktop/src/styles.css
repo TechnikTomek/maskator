@@ -191,3 +191,10 @@ textarea.paste { min-height: 160px; resize: vertical; font-family: var(--font); 
 .slide-card .unit { margin-bottom: 4px; }
 .notes { border-left: 3px solid var(--border); padding-left: 10px; margin-top: 8px; color: var(--muted); font-size: 13px; }
 .hidden-unit { font-size: 12.5px; margin-top: 4px; }
+
+/* powitanie przy pierwszym uruchomieniu (specjalna kopia) */
+.greeting-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(10, 12, 30, 0.55); backdrop-filter: blur(4px); padding: 20px; }
+.greeting-card { background: var(--surface); color: var(--text); border-radius: 18px; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35); padding: 36px 40px; max-width: 520px; width: 100%; text-align: center; }
+.greeting-heart { font-size: 48px; line-height: 1; margin-bottom: 14px; }
+.greeting-card h1 { font-size: 26px; margin: 0 0 10px; }
+.greeting-card p { font-size: 20px; margin: 0 0 26px; color: var(--text); }
