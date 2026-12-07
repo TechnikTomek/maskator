@@ -9,7 +9,7 @@ from .company import split_company
 from .fakes import FakeFactory, reformat_like
 from .textutil import digits_only, match_case, norm_key
 
-_NUMERIC_FMT = {"TELEFON", "PESEL", "NIP", "REGON", "IBAN", "KARTA"}
+_NUMERIC_FMT = {"TELEFON", "PESEL", "NIP", "REGON", "IBAN", "KARTA", "KRS"}
 
 REDACT_CHAR = "█"
 

@@ -10,7 +10,7 @@ import zipfile
 from ..formats.txt import decode_bytes
 from .textutil import collapse_digit_separators, digits_only
 
-NUMERIC = {"PESEL", "NIP", "REGON", "IBAN", "KARTA", "TELEFON", "DOWOD", "PASZPORT"}
+NUMERIC = {"PESEL", "NIP", "REGON", "IBAN", "KARTA", "TELEFON", "DOWOD", "PASZPORT", "KRS"}
 
 
 def _zip_texts(src, prefix: str = "") -> list[tuple[str, str]]:

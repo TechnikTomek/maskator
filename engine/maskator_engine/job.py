@@ -131,8 +131,41 @@ class AnonJob:
             for u in d.units:
                 yield doc_id, u
 
+    def _merge_single_names(self) -> None:
+        """„Panie Kowalski” / „pana Jerzego” to ta sama osoba co „Jan Kowalski” / „Jerzy Nowak” w tym samym
+        zadaniu (gdy pasuje dokładnie jedna) – scalamy, żeby miała jeden token i jedną fałszywkę."""
+        full = [e for e in self.entities.values() if e.category == "OSOBA" and e.person
+                and e.person["first"] and e.person["last"]]
+        merged = False
+        for e in [x for x in self.entities.values() if x.category == "OSOBA" and x.person
+                  and bool(x.person["first"]) != bool(x.person["last"]) and not getattr(x, "manual", False)]:
+            p = e.person
+            if p["last"]:
+                cand = [f for f in full if f.person["last"] == p["last"] and f.person["gender"] == p["gender"]]
+            else:
+                cand = [f for f in full if f.person["first"] == p["first"]]
+            if len(cand) != 1:
+                continue
+            t = cand[0]
+            for o in e.occurrences:
+                if o.part == "full":
+                    o.part = "last" if p["last"] else "first"
+            t.occurrences.extend(e.occurrences)
+            t.surfaces |= e.surfaces
+            self._drop_entity(e)
+            self.by_key[e.key] = t
+            merged = True
+        if merged:  # numeracja tokenów bez dziur: [OSOBA_1], [OSOBA_2], …
+            n = 0
+            for x in self.entities.values():
+                if x.category == "OSOBA":
+                    n += 1
+                    x.token = f"[OSOBA_{n}]"
+            self.counters["OSOBA"] = n
+
     def _propagate(self) -> None:
         """Dopisuje wystąpienia samych nazwisk/imion znanych osób oraz ręcznie zaznaczonych fraz."""
+        self._merge_single_names()
         persons = [e for e in self.entities.values() if e.category == "OSOBA" and e.person]
         first_count = Counter(p.person["first"] for p in persons)
         for e in persons:

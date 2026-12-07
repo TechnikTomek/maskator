@@ -162,6 +162,30 @@ class FakeFactory:
         if category == "PASZPORT":
             sp = " " if " " in original.strip() else ""
             return self._unique(lambda: (lambda x: x[:2] + sp + x[2:])(v.make_paszport(rng)))
+        if category == "KRS":
+            return self._unique(lambda: "0000" + "".join(str(rng.randint(0, 9)) for _ in range(6)), numeric=True)
+        if category == "SEKRET":
+            def gen():
+                # ten sam „kształt”: wielkie/małe litery, cyfry i znaki zostają na swoich miejscach
+                if original.startswith("-----BEGIN"):
+                    head, _, rest = original.partition("\n")
+                    tail = rest[rest.rfind("-----END"):] if "-----END" in rest else ""
+                    body = "".join(rng.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+                                   for _ in range(64))
+                    return f"{head}\n{body}\n{tail}"
+                keep = re.match(r"(sk-ant-|sk-proj-|sk-|gh[pousr]_|github_pat_|AKIA|ASIA|AIza|xox[abprs]-|[rps]k_(?:live|test)_)?", original).group()
+                out = [keep]
+                for ch in original[len(keep):]:
+                    if ch.isdigit():
+                        out.append(str(rng.randint(0, 9)))
+                    elif ch.isupper():
+                        out.append(rng.choice("ABCDEFGHJKLMNPQRSTUVWXYZ"))
+                    elif ch.isalpha():
+                        out.append(rng.choice("abcdefghijkmnopqrstuvwxyz"))
+                    else:
+                        out.append(ch)
+                return "".join(out)
+            return self._unique(gen)
         if category == "KOD":
             has_city = bool(re.search(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]", original))
             return self._unique(lambda: f.postcode() + (" " + f.city() if has_city else ""))

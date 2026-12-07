@@ -137,8 +137,12 @@ korzysta, jest usuwany z buildu.
    piksele obrazu pod spodem, wynik zostaje PDF-em; kontrola wycieków czyta też obraz wyniku.
    ✅ Kopia zapasowa całej historii do jednego pliku `.anonkey` (Ustawienia) z kontrolą siły hasła,
    weryfikacją zapisu i podglądem: szyfrogram w pliku obok historii, którą widać po podaniu hasła.
-4. NER (spaCy/ONNX), profile reguł, ulepszony batch
-5. Podpis instalatora, MSI per-machine dla firm, ARM64
+4. ✅ Lepsze wykrywanie: osoby przy tytułach („Panie Kowalski”, „pana Jerzego”, „mec. Nowak”, „dr Zielińska”)
+   i inicjałach („J. Mazur”) – scalane z pełnym imieniem i nazwiskiem w jedną osobę; hasła, loginy i klucze
+   (`hasło:`, `password=`, klucze API OpenAI/Anthropic/GitHub/AWS/Google/Stripe/Slack, JWT, klucze prywatne,
+   hasła w adresach baz danych); numer KRS; adresy z „al.”, „ul. 3 Maja”.
+5. NER (spaCy/ONNX), profile reguł, ulepszony batch
+6. Podpis instalatora, MSI per-machine dla firm, ARM64
 
 ## Licencja
 

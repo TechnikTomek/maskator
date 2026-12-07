@@ -21,6 +21,8 @@ CATEGORIES: dict[str, tuple[str, str, str, bool]] = {
     "KARTA": ("Karta płatnicza", "Payment card", "#862e9c", True),
     "IP": ("Adres IP", "IP address", "#495057", True),
     "URL": ("URL", "URL", "#868e96", True),
+    "KRS": ("KRS", "Court register (KRS)", "#7048e8", True),
+    "SEKRET": ("Hasło / klucz", "Password / key", "#c92a2a", True),
     "KWOTA": ("Kwota", "Amount", "#fab005", False),
     "WLASNE": ("Własne", "Custom", "#343a40", True),
 }

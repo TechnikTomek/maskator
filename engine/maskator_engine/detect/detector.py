@@ -59,7 +59,7 @@ RE_POSTAL = re.compile(
 )
 RE_STREET = re.compile(
     rf"(?<![\w])(?:ul\.|ulica|ulicy|al\.|aleja|alei|al|pl\.|plac|placu|os\.|osiedle|osiedlu)[  ]+"
-    rf"[{UPPER}0-9][\w{LOWER}.\-]*(?:[  ]+[{UPPER}0-9][\w{LOWER}.\-]*){{0,3}}"
+    rf"(?:\d{{1,2}}[  ]+)?[{UPPER}][\w{LOWER}.\-]*(?:[  ]+[{UPPER}][\w{LOWER}.\-]*){{0,3}}"
     r"[  ]+\d+[a-zA-Z]?(?:[  ]?(?:/|m\.?|lok\.?)[  ]?\d+[a-zA-Z]?)?",
 )
 RE_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -95,10 +95,42 @@ RE_TRIGGERED = re.compile(rf"(?<![\w])(?:{_TRIG})[  ]+({_QUOTED}|{_NAME_WORD}(?:
 _WORD_ONLY = re.compile(r"[\w&.'\-]+")
 RE_NAME_PAIR = re.compile(rf"(?<![\w])({_WORD}|{_WORD_UP})[  ]+({_WORD}|{_WORD_UP})(?![\w])")
 
+# hasła, loginy i klucze: „hasło: Lato2024!”, „password=…”, „API key: …”
+RE_SECRET_KV = re.compile(
+    r"(?<![\w])(?:has[łl]o|password|passwd|pwd|pass|pin|kod\s+pin|kod\s+dost[ęe]pu|token|api[_ -]?key|klucz(?:\s+api)?|"
+    r"secret|client[_ ]secret|login|nazwa\s+u[żz]ytkownika|u[żz]ytkownik|username|user)(?:[ \t]+(?:do|dla|na|to|of|for|w)[ \t]+\w+)?\s*[:=]\s*[\"'„]?([^\s\"'”]{3,})",
+    re.IGNORECASE)
+# klucze o znanym wyglądzie – rozpoznawane bez słowa „hasło” obok
+RE_SECRET_KNOWN = re.compile("|".join([
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----",
+    r"(?<![\w-])sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_\-]{20,}",
+    r"(?<![\w])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})",
+    r"(?<![\w])(?:AKIA|ASIA)[0-9A-Z]{16}(?![\w])",
+    r"(?<![\w])AIza[0-9A-Za-z_\-]{35}",
+    r"(?<![\w])xox[abprs]-[A-Za-z0-9-]{10,}",
+    r"(?<![\w])(?:rk|pk|sk)_(?:live|test)_[A-Za-z0-9]{16,}",
+    r"(?<![\w])eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}",
+]))
+# hasło w adresie połączenia: postgres://user:HASŁO@host
+RE_SECRET_URL = re.compile(r"[a-z][a-z0-9+.-]*://[^\s:/@]+:([^\s@/]+)@", re.IGNORECASE)
+RE_KRS = re.compile(r"(?<![\w])KRS[:\s]*(?:nr\.?\s*|numer\s*)?(\d{10})(?!\d)")
+# tytuł + jedno słowo: „Panie Kowalski”, „pana Jerzego”, „mec. Nowak”, „dr Zielińska”
+_TITLES_M = ["Pan", "Pana", "Panu", "Panem", "Panie", "Panowie"]
+_TITLES_F = ["Pani", "Panią"]
+_TITLES_X = ["p.", "dr", "dr.", "dr hab.", "prof.", "mgr", "inż.", "mec.", "adw.", "ks.", "red.", "doc."]
+_TITLE_ALT = "|".join(re.escape(t) for t in sorted(
+    {x for t in _TITLES_M + _TITLES_F for x in (t, t.lower())} | set(_TITLES_X), key=len, reverse=True))
+RE_TITLED = re.compile(rf"(?<![\w.])({_TITLE_ALT})[  ]+({_WORD})(?![\w])(?![  ]+{_WORD})")
+RE_INITIAL = re.compile(rf"(?<![\w.])[{UPPER}]\.[  ]?({_WORD})(?![\w])")
+_SURNAME_END = ("ski", "cki", "dzki", "ska", "cka", "dzka", "skiego", "ckiego", "skiej", "ckiej", "skim", "ckim", "ską", "cką")
+
 _NOT_SURNAME = {
     "Sp", "Pan", "Pani", "Państwo", "Ul", "Dział", "Firma", "Spółka", "Dyrektor", "Prezes", "Zarząd",
     "Umowa", "Projekt", "Faktura", "Biuro", "Oddział", "Polska", "Polski", "Bank", "Szanowny", "Szanowna",
     "Panem", "Pana", "Panu", "Panie", "Panią", "Panów", "Zleceniobiorca", "Zleceniodawca", "Kierownik", "Klient",
+    "Doktor", "Profesor", "Minister", "Mecenas", "Redaktor", "Dyrektorka", "Prezesie", "Dyrektorze", "Kierowniczka",
+    "Sędzia", "Sędzio", "Prokurator", "Kolego", "Koleżanko", "Prezydent", "Burmistrz", "Wójt", "Starosta", "Marszałek",
+    "Wiceprezes", "Członek", "Inspektor", "Komornik", "Notariusz", "Rektor", "Dziekan", "Ksiądz", "Wysoki", "Szanowni",
 }
 
 
@@ -121,6 +153,20 @@ class Detector:
         hits: list[Hit] = []
         add = hits.append
 
+        if self._on("SEKRET"):
+            for m in RE_SECRET_KNOWN.finditer(text):
+                add(Hit(m.start(), m.end(), "SEKRET", "SEKRET:" + m.group(), m.group(), 8))
+            for rx in (RE_SECRET_KV, RE_SECRET_URL):
+                for m in rx.finditer(text):
+                    val = m.group(1).rstrip(".,;:)]}!?") if rx is RE_SECRET_KV else m.group(1)
+                    if rx is RE_SECRET_KV and m.group(1).endswith("!") and len(val) < len(m.group(1)):
+                        val = m.group(1)  # „Lato2024!” – wykrzyknik bywa częścią hasła
+                    if len(val) >= 3:
+                        s0 = m.start(1)
+                        add(Hit(s0, s0 + len(val), "SEKRET", "SEKRET:" + val, val, 9))
+        if self._on("KRS"):
+            for m in RE_KRS.finditer(text):
+                add(Hit(m.start(1), m.end(1), "KRS", "KRS:" + m.group(1), m.group(1), 23))
         if self._on("EMAIL"):
             for m in RE_EMAIL.finditer(text):
                 add(Hit(m.start(), m.end(), "EMAIL", "EMAIL:" + m.group().lower(), m.group(), 10))
@@ -210,6 +256,7 @@ class Detector:
             hits.extend(self._companies(text))
         if self._on("OSOBA"):
             hits.extend(self._persons(text))
+            hits.extend(self._single_names(text))
         for term, cat in self.custom_terms:
             if not term.strip():
                 continue
@@ -293,6 +340,53 @@ class Detector:
                 {"first": first, "last": last, "gender": gender, "case": min(cases) if cases else 0, "part": order},
             ))
         return out
+
+
+    def _single_names(self, text: str) -> list[Hit]:
+        """Pojedyncze imię lub nazwisko przy tytule („Panie Kowalski”, „pana Jerzego”, „dr Zielińska”)
+        i nazwisko po inicjale („J. Mazur”). Pełne osoby z tym samym nazwiskiem scala potem zadanie."""
+        idx = inflect.first_name_index()
+        out: list[Hit] = []
+        for m in RE_TITLED.finditer(text):
+            title, w = m.group(1), m.group(2)
+            if w in _NOT_SURNAME:
+                continue
+            tl = title.lower()
+            gender = "f" if tl in ("pani", "panią") else "m" if tl in {t.lower() for t in _TITLES_M} else None
+            h = _single_hit(w, m.start(2), gender, idx, allow_first=tl.startswith("pan"))
+            if h:
+                out.append(h)
+        for m in RE_INITIAL.finditer(text):
+            w = m.group(1)
+            if w in _NOT_SURNAME or w in idx:
+                continue
+            base = _title(w)
+            if base in known_surnames() or w.endswith(_SURNAME_END) or any(
+                    (inflect.lemmatize_surname(w, g) or "") in known_surnames() for g in "mf"):
+                h = _single_hit(w, m.start(1), None, idx, allow_first=False)
+                if h:
+                    out.append(h)
+        return out
+
+
+def _single_hit(w: str, start: int, gender: str | None, idx, allow_first: bool) -> Hit | None:
+    t = _title(w)
+    if allow_first and t in idx:
+        opts = [o for o in idx[t] if gender is None or o[1] == gender] or idx[t]
+        lemma, g, cases = opts[0]
+        return Hit(start, start + len(w), "OSOBA", f"OSOBA:{norm_key(lemma)}", w, 48,
+                   {"first": lemma, "last": "", "gender": g, "case": min(cases), "part": "first"})
+    if t in idx:
+        return None  # samo imię przy „dr”/„mec.” – zbyt niepewne
+    g = gender or ("f" if re.search(r"(ska|cka|dzka|ską|cką|skiej|ckiej|owa|owej|ową)$", w) else "m")
+    if t.endswith(("ski", "cki", "dzki") if g == "m" else ("ska", "cka", "dzka")):
+        lemma = t  # już mianownik („Kowalski”, a nie dopełniacz od „Kowalska”)
+    else:
+        lemma = inflect.lemmatize_surname(t, g) or t
+    forms = inflect.person_forms("", lemma, g)["last"]
+    case = forms.index(t) if t in forms else 0
+    return Hit(start, start + len(w), "OSOBA", f"OSOBA:{norm_key(lemma)}", w, 48,
+               {"first": "", "last": lemma, "gender": g, "case": case, "part": "last"})
 
 
 def _title(w: str) -> str:
