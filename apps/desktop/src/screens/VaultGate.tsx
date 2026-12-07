@@ -1,9 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
-import { call, keychain, VaultStatus } from "../rpc";
+import { call, guard, keychain, VaultStatus } from "../rpc";
 import { errorText, I18nContext, useT } from "../i18n";
 import { useContext } from "react";
 
-export default function VaultGate({ vault, onUnlocked }: { vault: VaultStatus; onUnlocked: () => void }) {
+export default function VaultGate({ vault, onUnlocked, aiGuard }: { vault: VaultStatus; onUnlocked: () => void; aiGuard: boolean }) {
   const t = useT();
   const lang = useContext(I18nContext);
   const [pw, setPw] = useState("");
@@ -12,6 +12,8 @@ export default function VaultGate({ vault, onUnlocked }: { vault: VaultStatus; o
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tryingKeychain, setTryingKeychain] = useState(vault.initialized);
+  const [askGuard, setAskGuard] = useState(false); // krok po utworzeniu sejfu
+  const [guardOn, setGuardOn] = useState(aiGuard);
 
   // próba automatycznego odblokowania kluczem z Menedżera poświadczeń
   useEffect(() => {
@@ -40,13 +42,56 @@ export default function VaultGate({ vault, onUnlocked }: { vault: VaultStatus; o
     try {
       const res = await call<{ key: string }>(vault.initialized ? "vault.unlock" : "vault.init", { password: pw });
       if (remember) await keychain.set(res.key).catch(() => undefined);
-      onUnlocked();
+      if (vault.initialized) onUnlocked();
+      else setAskGuard(true);
     } catch (e2) {
       setErr(errorText(lang, e2));
     } finally {
       setBusy(false);
     }
   };
+
+  const finishSetup = async () => {
+    setBusy(true);
+    await call("settings.update", { patch: { ai_guard: guardOn } }).catch(() => undefined);
+    await guard.set(guardOn).catch(() => undefined);
+    setBusy(false);
+    onUnlocked();
+  };
+
+  if (askGuard) {
+    return (
+      <div className="gate">
+        <div className="card">
+          <div className="brand" style={{ padding: "0 0 14px" }}>
+            <div className="brand-mark">
+              <i />
+            </div>
+            Maskator
+          </div>
+          <h2>{t("guard.setup.title")}</h2>
+          <p className="muted">{t("guard.setup.text")}</p>
+          <label className="check">
+            <input type="radio" name="guard" checked={guardOn} onChange={() => setGuardOn(true)} />
+            <span>{t("guard.setup.on")}</span>
+          </label>
+          <label className="check">
+            <input type="radio" name="guard" checked={!guardOn} onChange={() => setGuardOn(false)} />
+            <span>{t("guard.setup.off")}</span>
+          </label>
+          <button
+            className="btn primary"
+            disabled={busy}
+            onClick={finishSetup}
+            style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
+          >
+            {busy && <span className="spinner" />}
+            {t("guard.setup.next")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (tryingKeychain) {
     return (

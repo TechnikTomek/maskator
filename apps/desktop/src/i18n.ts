@@ -152,6 +152,19 @@ const pl = {
   "err.unsupported_format": "Nieobsługiwany format pliku.",
   "err.engine_missing": "Nie udało się uruchomić silnika anonimizacji.",
   "err.engine_crashed": "Silnik anonimizacji przestał odpowiadać. Uruchom aplikację ponownie.",
+  "guard.title": "Otwierasz {ai}",
+  "guard.text": "Nie chcesz zanonimizować plików, zanim je tam wrzucisz? Maskator ukryje nazwiska, PESEL-e, adresy i hasła – a odpowiedź AI przywróci.",
+  "guard.yes": "Tak, anonimizuj pliki",
+  "guard.no": "Nie teraz",
+  "guard.never": "Nie pytaj więcej",
+  "guard.banner": "Otwarto {ai} – przeciągnij tu pliki, żeby zanonimizować je przed wysłaniem.",
+  "guard.setup.title": "Pytać przy otwieraniu AI?",
+  "guard.setup.text": "Gdy uruchomisz aplikację ChatGPT albo Claude, Maskator zapyta, czy nie zanonimizować plików przed wrzuceniem. Żeby to działało, Maskator startuje razem z systemem i czeka w tle (ikona przy zegarze). Możesz to zmienić później w Ustawieniach.",
+  "guard.setup.on": "Tak, pytaj mnie (zalecane)",
+  "guard.setup.off": "Nie, nie pytaj",
+  "guard.setup.next": "Gotowe",
+  "guard.setting": "Pytaj, czy zanonimizować pliki, gdy otwieram aplikację ChatGPT lub Claude (Maskator czeka w tle i startuje z systemem)",
+  "guard.setting.title": "Przypomnienie przy AI",
 };
 
 type Dict = typeof pl;
@@ -308,6 +321,19 @@ const en: Dict = {
   "err.unsupported_format": "Unsupported file format.",
   "err.engine_missing": "Could not start the anonymization engine.",
   "err.engine_crashed": "The anonymization engine stopped responding. Restart the application.",
+  "guard.title": "You are opening {ai}",
+  "guard.text": "Don't you want to anonymise your files before uploading them? Maskator hides names, IDs, addresses and passwords – and restores them in the AI's reply.",
+  "guard.yes": "Yes, anonymise files",
+  "guard.no": "Not now",
+  "guard.never": "Don't ask again",
+  "guard.banner": "{ai} was opened – drop files here to anonymise them before sending.",
+  "guard.setup.title": "Ask when opening AI?",
+  "guard.setup.text": "When you start the ChatGPT or Claude app, Maskator will ask whether to anonymise your files before uploading. For this, Maskator starts with the system and waits in the background (tray icon). You can change it later in Settings.",
+  "guard.setup.on": "Yes, ask me (recommended)",
+  "guard.setup.off": "No, don't ask",
+  "guard.setup.next": "Done",
+  "guard.setting": "Ask whether to anonymise files when I open the ChatGPT or Claude app (Maskator waits in the background and starts with the system)",
+  "guard.setting.title": "AI reminder",
 };
 
 export const dictionaries = { pl, en };

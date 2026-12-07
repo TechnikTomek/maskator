@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { call, Meta, restartEngine, Settings, Snapshot, startupFiles } from "./rpc";
+import { listen } from "@tauri-apps/api/event";
+import { call, guard, Meta, restartEngine, Settings, Snapshot, startupFiles } from "./rpc";
 import { errorText, I18nContext, Key, Lang, dictionaries } from "./i18n";
 import VaultGate from "./screens/VaultGate";
 import Start from "./screens/Start";
@@ -27,6 +28,7 @@ export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [restorePath, setRestorePath] = useState<string | null>(null);
   const [anonkeyPath, setAnonkeyPath] = useState<string | null>(null);
+  const [aiOpened, setAiOpened] = useState<string | null>(null);
 
   const lang: Lang = meta?.settings.language ?? "pl";
   const t = (k: Key) => dictionaries[lang][k];
@@ -51,6 +53,28 @@ export default function App() {
     else document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.lang = lang;
   }, [meta?.settings.theme, lang]);
+
+  // strażnik AI: włączony zgodnie z ustawieniem (także autostart w tle)
+  const aiGuard = meta?.settings.ai_guard;
+  useEffect(() => {
+    if (aiGuard === undefined) return;
+    guard.set(aiGuard).catch(() => undefined);
+  }, [aiGuard]);
+
+  // „Tak, anonimizuj” w okienku strażnika albo otwarcie AI, gdy Maskator jest na wierzchu
+  useEffect(() => {
+    const un = [
+      listen("guard-open", () => {
+        setScreen("start");
+        setAiOpened(null);
+      }),
+      listen<string>("guard-ai", (e) => {
+        setScreen("start");
+        setAiOpened(e.payload);
+      }),
+    ];
+    return () => un.forEach((p) => p.then((f) => f()).catch(() => undefined));
+  }, []);
 
   // pliki z linii poleceń (dwuklik na .anonkey, „Otwórz za pomocą”)
   useEffect(() => {
@@ -129,7 +153,7 @@ export default function App() {
   return (
     <I18nContext.Provider value={lang}>
       {!meta.vault.unlocked ? (
-        <VaultGate vault={meta.vault} onUnlocked={reloadMeta} />
+        <VaultGate vault={meta.vault} onUnlocked={reloadMeta} aiGuard={meta.settings.ai_guard ?? true} />
       ) : (
         <div className="app">
           <nav className="nav">
@@ -156,6 +180,14 @@ export default function App() {
             </div>
           </nav>
           <main className="main">
+            {aiOpened && (
+              <div className="alert ok guard-banner">
+                <span>{t("guard.banner").replace("{ai}", aiOpened)}</span>
+                <button className="btn sm ghost" onClick={() => setAiOpened(null)}>
+                  ×
+                </button>
+              </div>
+            )}
             {screen === "start" && (
               <Start
                 hasJob={!!snap?.job_id}

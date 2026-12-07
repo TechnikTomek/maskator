@@ -100,6 +100,14 @@ export default function SettingsScreen({ meta, update, onLocked }: { meta: Meta;
       </div>
 
       <div className="card">
+        <h2>{t("guard.setting.title")}</h2>
+        <label className="check">
+          <input type="checkbox" checked={s.ai_guard ?? true} onChange={(e) => update({ ai_guard: e.target.checked })} />
+          <span>{t("guard.setting")}</span>
+        </label>
+      </div>
+
+      <div className="card">
         <h2>{t("settings.defaults")}</h2>
         <table className="list">
           <tbody>

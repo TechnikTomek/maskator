@@ -17,6 +17,7 @@ DEFAULTS = {
     "output_suffix": "_anon",
     "custom_terms": [],
     "custom_regex": [],
+    "ai_guard": True,  # pytanie przy uruchomieniu ChatGPT/Claude (Maskator czeka w tle)
 }
 
 

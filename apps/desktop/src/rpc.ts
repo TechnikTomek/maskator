@@ -20,6 +20,7 @@ export interface Settings {
   output_suffix: string;
   custom_terms: [string, string][];
   custom_regex: [string, string][];
+  ai_guard: boolean;
 }
 
 export interface VaultStatus {
@@ -174,3 +175,10 @@ export const keychain = {
 export const startupFiles = () => (inTauri ? invoke<string[]>("startup_files") : noTauri<string[]>([]));
 
 export const restartEngine = () => (inTauri ? invoke<void>("engine_restart") : noTauri<void>(undefined));
+
+/** Strażnik AI: pytanie przy uruchomieniu ChatGPT/Claude + start w tle z systemem. */
+export const guard = {
+  set: (enabled: boolean) => invoke<void>("guard_set", { enabled }),
+  openMain: () => invoke<void>("guard_open_main"),
+  close: () => invoke<void>("guard_close"),
+};

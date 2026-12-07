@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Uprawnienia głównego okna","local":true,"windows":["main"],"permissions":["core:default","dialog:allow-open","dialog:allow-save","dialog:allow-message","dialog:allow-ask","dialog:allow-confirm"]}}
+{"default":{"identifier":"default","description":"Uprawnienia głównego okna","local":true,"windows":["main","guard"],"permissions":["core:default","core:event:default","dialog:allow-open","dialog:allow-save","dialog:allow-message","dialog:allow-ask","dialog:allow-confirm"]}}

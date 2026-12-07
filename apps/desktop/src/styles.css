@@ -203,3 +203,15 @@ textarea.paste { min-height: 160px; resize: vertical; font-family: var(--font); 
 @media (max-width: 900px) { .backup-compare { grid-template-columns: minmax(0, 1fr); } }
 .backup-compare h3 { margin: 0 0 4px; }
 pre.cipher { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 11.5px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+
+/* okienko strażnika AI (osobne małe okno w rogu ekranu) */
+html.guard-root, html.guard-root body, html.guard-root #root { height: 100%; overflow: hidden; background: transparent; }
+.guard { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-sizing: border-box; }
+.guard-head { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.guard-head b { flex: 1; }
+.guard-x { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.guard p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.guard-actions { display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap; }
+.guard-banner { display: flex; align-items: center; gap: 10px; }
+.guard-banner span { flex: 1; }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); }
