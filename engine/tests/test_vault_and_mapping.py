@@ -106,3 +106,29 @@ def test_manual_mark_and_unmark(engine, work):
     ip = next(e for e in snap["entities"] if e["category"] == "IP")
     snap = engine.job_unmark(jid, eid=ip["id"])
     assert not any(e["category"] == "IP" for e in snap["entities"])
+
+
+def test_export_all_sessions_secure_and_verified(engine, work, tmp_path):
+    from maskator_engine.formats.base import EngineError
+
+    for name in ("umowa.txt", "lista_plac.csv"):
+        snap = engine.job_create([os.path.join(work, name)])
+        engine.job_export(snap["job_id"], os.path.join(work, "out"))
+    path = str(tmp_path / "wszystko.anonkey")
+    for bad in ("krotkie1", "SameLiteryBezCyfr"):
+        with pytest.raises(EngineError) as exc:
+            engine.sessions_export_all(bad, path)
+        assert exc.value.code == "weak_password"
+    with pytest.raises(EngineError):
+        engine.sessions_export_all("Bardzo-Dlugie-Haslo-1", path, "Inne-Haslo-12345")
+    res = engine.sessions_export_all("Bardzo-Dlugie-Haslo-1", path, "Bardzo-Dlugie-Haslo-1")
+    assert res["count"] == 2 and res["verified"] and len(res["history"]) == 2
+    raw = open(path, encoding="utf-8").read()
+    # w pliku nie ma żadnych danych w jawnej postaci – ani oryginałów, ani nawet ID sesji
+    for leak in ["Kowalski", "Wiśniewska", "@", res["history"][0]["id"]]:
+        assert leak not in raw
+    assert res["preview"]["data_sample"] in raw
+    # import na „innym komputerze”
+    other = type(engine)(str(tmp_path / "inny"))
+    other.vault_init("inne-haslo-sejfu")
+    assert len(other.sessions_import(path, "Bardzo-Dlugie-Haslo-1")["imported"]) == 2

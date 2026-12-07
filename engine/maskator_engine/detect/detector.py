@@ -36,6 +36,7 @@ def _ctx(text: str, start: int, width: int = 30) -> str:
 # ---------------------------------------------------------------- wzorce
 
 RE_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w-])")
+RE_EMAIL_OCR = re.compile(r"(?<![\w.+-])[\w+-]+(?:\.[\w+-]+)+(?:Q©|©|Q|\(at\))[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?![\w-])")
 RE_URL = re.compile(r"(?<![\w@])(?:https?://|www\.)[^\s<>\"'(){}\[\]]+", re.IGNORECASE)
 RE_IBAN_PL = re.compile(r"(?<![\w])(?:PL[  ]?)?\d{2}(?:[  -]?\d{4}){6}(?!\d)", re.IGNORECASE)
 RE_IBAN_ANY = re.compile(r"(?<![\w])[A-Z]{2}\d{2}(?:[  ]?[A-Z0-9]{4}){2,7}(?:[  ]?[A-Z0-9]{1,3})?(?![\w])")
@@ -116,13 +117,17 @@ class Detector:
     def _on(self, cat: str) -> bool:
         return self.enabled is None or cat in self.enabled
 
-    def detect(self, text: str) -> list[Hit]:
+    def detect(self, text: str, ocr: bool = False) -> list[Hit]:
         hits: list[Hit] = []
         add = hits.append
 
         if self._on("EMAIL"):
             for m in RE_EMAIL.finditer(text):
                 add(Hit(m.start(), m.end(), "EMAIL", "EMAIL:" + m.group().lower(), m.group(), 10))
+            if ocr:  # tekst z OCR: „jan.kowalskiQpoczta.pl” to e-mail z błędnie odczytaną małpą
+                for m in RE_EMAIL_OCR.finditer(text):
+                    fixed = re.sub(r"Q©|©|Q|\(at\)", "@", m.group(), count=1)
+                    add(Hit(m.start(), m.end(), "EMAIL", "EMAIL:" + fixed.lower(), m.group(), 11))
         if self._on("URL"):
             for m in RE_URL.finditer(text):
                 s = m.group().rstrip(".,;:!?")

@@ -71,3 +71,45 @@ def test_pdf_without_text_layer(tmp_path):
     with pytest.raises(EngineError) as exc:
         open_document(str(p))
     assert exc.value.code == "pdf_no_text"
+
+
+# ---------------------------------------------------------------- skany (OCR)
+
+def _make_scan(src, dst, dpi=200):
+    """„Skan”: strona PDF zamieniona na obraz bez warstwy tekstowej."""
+    with pymupdf.open(src) as s:
+        pix = s[0].get_pixmap(dpi=dpi)
+        doc = pymupdf.open()
+        page = doc.new_page(width=s[0].rect.width, height=s[0].rect.height)
+        page.insert_image(page.rect, pixmap=pix)
+        doc.save(dst)
+
+
+def test_scan_is_recognized_with_ocr(work):
+    scan = os.path.join(work, "skan.pdf")
+    _make_scan(os.path.join(work, "umowa.pdf"), scan)
+    d = open_document(scan)
+    assert d.ocr_pages == {0}
+    assert "OCR" in d.layout()["sections"][0]["title"]
+    text = " ".join(u.text for u in d.units)
+    assert "Jan Kowalski" in text and "Zając" in text and "Wiśniewsk" in text
+
+
+@pytest.mark.parametrize("mode", ["token", "redact"])
+def test_scan_zero_leaks_in_pixels(engine, work, samples, mode):
+    facts = samples["facts"]
+    scan = os.path.join(work, "skan.pdf")
+    _make_scan(os.path.join(work, "umowa.pdf"), scan)
+    snap = engine.job_create([scan])
+    cats = {e["category"] for e in snap["entities"]}
+    assert {"OSOBA", "PESEL", "EMAIL", "IBAN", "ADRES"} <= cats
+    for cat in cats:
+        engine.job_set_mode(snap["job_id"], mode, category=cat)
+    res = engine.job_export(snap["job_id"], os.path.join(work, "out"))
+    assert not res["warnings"], res["warnings"]  # kontrola wycieków czyta też obraz (OCR wyniku)
+    _assert_no_leaks(res["files"][0], ["Jan Kowalski", "Kowalskim", "Anna Wiśniewska", "Zając",
+                                       facts["PESEL_JAN"], facts["PESEL_ANNA"], facts["IBAN"], facts["DOWOD"]])
+    with pymupdf.open(res["files"][0]) as pdf:
+        assert pdf[0].get_images(), "strona ma zostać skanem (obrazem)"
+    rep = engine.restore_analyze(path=res["files"][0])
+    assert rep["session_id"] == res["session_id"]

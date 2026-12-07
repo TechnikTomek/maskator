@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { call, keychain, Meta, Mode, Settings } from "../rpc";
 import { errorText, I18nContext, useT } from "../i18n";
+import BackupAll from "./BackupAll";
 
 export default function SettingsScreen({ meta, update, onLocked }: { meta: Meta; update: (p: Partial<Settings>) => Promise<void>; onLocked: () => void }) {
   const t = useT();
@@ -172,6 +173,8 @@ export default function SettingsScreen({ meta, update, onLocked }: { meta: Meta;
           🔒 {t("settings.lock")}
         </button>
       </div>
+
+      <BackupAll />
     </div>
   );
 }

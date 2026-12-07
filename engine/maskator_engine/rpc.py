@@ -183,6 +183,37 @@ class Engine:
             fh.write(data)
         return {"file": path, "count": len(sessions)}
 
+    def sessions_export_all(self, password: str, path: str, password2: str | None = None):
+        """Kopia całej historii sesji do jednego pliku .anonkey – z kontrolą siły hasła
+        i weryfikacją (plik jest od razu odczytywany i odszyfrowywany ponownie)."""
+        if password2 is not None and password != password2:
+            raise EngineError("password_mismatch", "Hasła nie są takie same")
+        if len(password) < 12 or not (any(c.isalpha() for c in password) and any(not c.isalpha() for c in password)):
+            raise EngineError("weak_password", "Hasło musi mieć co najmniej 12 znaków, w tym litery i cyfry lub znaki")
+        summaries = [s for s in self.vault.list_sessions(10**9) if not s.get("error")]
+        sessions = [s for s in (self.vault.get_session(x["id"]) for x in summaries) if s]
+        if not sessions:
+            raise EngineError("no_sessions", "Historia jest pusta – nie ma czego eksportować")
+        data = export_anonkey(sessions, password)
+        from .formats.base import safe_write
+
+        safe_write(path, data)
+        with open(path, "rb") as fh:  # weryfikacja: zapisany plik da się odszyfrować i jest kompletny
+            back = import_anonkey(fh.read(), password)
+        verified = sorted(s["id"] for s in back) == sorted(s["id"] for s in sessions)
+        if not verified:
+            raise EngineError("export_verify", "Weryfikacja kopii nie powiodła się – plik jest niekompletny")
+        doc = json.loads(data.decode("utf-8"))
+        return {
+            "file": path, "count": len(sessions), "verified": verified, "size": len(data),
+            # tak wygląda plik w środku: jawny jest tylko nagłówek, reszta to szyfrogram (Base64)
+            "preview": {"header": {"format": doc["format"], "version": doc["version"], "kdf": doc["kdf"]},
+                        "data_sample": doc["data"][:360], "data_len": len(doc["data"])},
+            # a to widzi właściciel hasła po odszyfrowaniu: historia sesji
+            "history": [{"id": s["id"], "created": s.get("created"), "files": s.get("files", []),
+                         "counts": s.get("counts", {})} for s in summaries],
+        }
+
     def sessions_import(self, path: str, password: str):
         with open(path, "rb") as fh:
             sessions = import_anonkey(fh.read(), password)

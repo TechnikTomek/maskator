@@ -60,7 +60,7 @@ class AnonJob:
         self.docs[doc_id] = doc
         self._factory = None
         for u in doc.units:
-            for h in self.detector.detect(u.text):
+            for h in self.detector.detect(u.text, ocr=getattr(u, "ocr", False)):
                 if u.span_filter and not u.span_filter(h.start, h.end):
                     continue
                 self._add_occurrence(doc_id, u.id, h.start, h.end, h.category, h.key, h.text, h.meta)

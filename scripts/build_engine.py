@@ -29,6 +29,8 @@ def main() -> None:
         "--collect-submodules", "faker.providers",
         "--collect-data", "faker",
         "--hidden-import", "_cffi_backend",
+        # model języka polskiego dla OCR skanów (Tesseract wbudowany w PyMuPDF)
+        "--add-data", os.pathsep.join([os.path.join(ENGINE, "maskator_engine", "tessdata"), "maskator_engine/tessdata"]),
         "--exclude-module", "tkinter",
         "--exclude-module", "unittest",
         "--exclude-module", "pytest",

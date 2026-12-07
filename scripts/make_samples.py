@@ -261,6 +261,18 @@ def make_pdf():
     doc.save(os.path.join(OUT, "umowa.pdf"))
 
 
+def make_scan():
+    """Skan umowy: strona PDF jako sam obraz (bez warstwy tekstowej) – do testów OCR."""
+    import pymupdf
+
+    with pymupdf.open(os.path.join(OUT, "umowa.pdf")) as src:
+        pix = src[0].get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+        doc = pymupdf.open()
+        page = doc.new_page(width=src[0].rect.width, height=src[0].rect.height)
+        page.insert_image(page.rect, stream=pix.tobytes("png"))
+        doc.save(os.path.join(OUT, "skan.pdf"), deflate=True)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     make_txt()
@@ -269,6 +281,7 @@ if __name__ == "__main__":
     make_docx()
     make_pptx()
     make_pdf()
+    make_scan()
     with open(os.path.join(OUT, "README.md"), "w", encoding="utf-8") as fh:
         fh.write("# Pliki przykładowe\n\nWszystkie dane są FIKCYJNE (numery wygenerowane z poprawnymi sumami kontrolnymi).\n"
                  "Pliki generuje `scripts/make_samples.py`.\n\n")

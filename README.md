@@ -8,7 +8,7 @@ Działa w 100% offline – dokumenty nigdy nie opuszczają komputera.
 
 ## Jak to działa
 
-1. Upuszczasz plik: DOCX, PPTX, XLSX, PDF, CSV, TXT lub MD.
+1. Upuszczasz plik: DOCX, PPTX, XLSX, PDF (także skany – tekst rozpoznaje wbudowany OCR), CSV, TXT lub MD.
 2. Maskator podświetla dane wrażliwe (PESEL, NIP, REGON, IBAN, dowód, paszport, telefon, e-mail, adresy,
    karty, IP, URL, daty urodzenia, osoby, firmy i organizacje). Możesz zaznaczać tekst ręcznie (przeciągnij
    lewym przyciskiem myszy i wybierz kategorię) i odznaczać fałszywe trafienia.
@@ -133,7 +133,10 @@ korzysta, jest usuwany z buildu.
 3. ✅ PDF: prawdziwa redakcja (tekst usuwany z treści strony, zamiennik nakładany w tym samym miejscu),
    komentarze, pola formularzy, metadane, załączniki; wiele firm w jednym dokumencie (formy prawne polskie
    i zagraniczne, fundacje/stowarzyszenia, P.H.U., nazwy w cudzysłowie, samodzielne i odmienione wzmianki).
-   Do zrobienia: OCR skanów (Tesseract dołączony do instalatora)
+   ✅ Skany PDF: OCR (Tesseract wbudowany w MuPDF, polski model dołączony do programu), zamiany usuwają
+   piksele obrazu pod spodem, wynik zostaje PDF-em; kontrola wycieków czyta też obraz wyniku.
+   ✅ Kopia zapasowa całej historii do jednego pliku `.anonkey` (Ustawienia) z kontrolą siły hasła,
+   weryfikacją zapisu i podglądem: szyfrogram w pliku obok historii, którą widać po podaniu hasła.
 4. NER (spaCy/ONNX), profile reguł, ulepszony batch
 5. Podpis instalatora, MSI per-machine dla firm, ARM64
 

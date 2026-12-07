@@ -23,7 +23,7 @@ def export_anonkey(sessions: list[dict], password: str) -> bytes:
         "version": 1,
         "kdf": {**crypto.KDF_DEFAULTS, "salt": b64e(salt)},
         "data": b64e(blob),
-        "session_ids": [s["id"] for s in sessions],
+        # bez jawnej listy sesji – poza nagłówkiem cała zawartość jest zaszyfrowana
     }
     return json.dumps(doc, indent=1).encode("utf-8")
 

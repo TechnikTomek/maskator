@@ -1,6 +1,6 @@
 [project]
 name = "maskator-engine"
-version = "0.2.0"
+version = "0.3.0"
 description = "Silnik anonimizacji dokumentów Maskator (offline)"
 license = "AGPL-3.0-only"
 requires-python = ">=3.11"
@@ -25,3 +25,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["maskator_engine*"]
+
+[tool.setuptools.package-data]
+maskator_engine = ["tessdata/*.traineddata"]
